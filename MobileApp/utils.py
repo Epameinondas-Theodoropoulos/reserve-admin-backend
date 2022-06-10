@@ -1,0 +1,19 @@
+import random
+import string
+import urllib.request
+import urllib.parse
+from ReserveBackendApi.settings import SMS_API_KEY, SMS_SENDER
+
+
+def sendSMS(numbers, message):
+    data = urllib.parse.urlencode({'apikey': SMS_API_KEY, 'numbers': numbers,
+                                   'message': message, 'sender': SMS_SENDER})
+    data = data.encode('utf-8')
+    request = urllib.request.Request("https://api.txtlocal.com/send/?")
+    f = urllib.request.urlopen(request, data)
+    fr = f.read()
+    return fr
+
+
+def generate_random_code():
+    return int(''.join([random.choice(string.digits) for n in range(5)]))
