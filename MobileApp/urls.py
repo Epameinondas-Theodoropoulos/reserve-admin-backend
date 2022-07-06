@@ -15,7 +15,7 @@ urlpatterns = [
     path("profile/changePassword", views.changePassword),
     path("profile/submitProfile", views.submitProfile),
     path("profile/pointsEarned", views.retrievePointsEarned),
-    re_path("^profile/favouritesStores/$"),
+    # re_path("^profile/favouritesStores/$"),
     path('shared/notifications', views.retrieveNotifications),
     re_path(r'^shared/notifications/$', views.deleteNotification),
 ]

@@ -60,23 +60,59 @@ class Store(models.Model):
     )
     name = models.CharField(max_length=120, db_column="name", null=True)
     storeType = models.IntegerField(choices=storeTypes, db_column="storeType")
-    stars = models.DecimalField(max_digits=3, decimal_places=2, default=0, db_column="stars")
-    starsCount = models.IntegerField(default=0, db_column="starsCount")
-    attachmentId = models.TextField(db_column="attachmentId")
-    bannerId = models.TextField(db_column="bannerId")
+    attachment = models.TextField(db_column="attachment", null=True, blank=True)
+    banner = models.TextField(db_column="banner", null=True, blank=True)
     participationPoints = models.BooleanField(default=False, db_column="participationPoints")
     maxPeople = models.IntegerField(null=False, blank=False, db_column="maxPeople")
     floorPlanEnabled = models.BooleanField(default=False, db_column="floorPlanEnabled")
     peopleEnabled = models.BooleanField(default=False, db_column="peopleEnabled")
     storeOpen = models.BooleanField(default=False, db_column="storeOpen")
     online = models.BooleanField(default=False, db_column="online")
-    info = models.OneToOneField(Info, on_delete=models.CASCADE, db_column="info")
     address = models.OneToOneField(Address, on_delete=models.CASCADE, db_column="address")
-    barSeatsPlan = models.OneToOneField('BarSeatsPlan', on_delete=models.DO_NOTHING, null=True, blank=True, db_column="barSeatsPlan")
-    floorPlan = models.OneToOneField('FloorPlan', on_delete=models.DO_NOTHING, null=True, blank=True, db_column="floorPlan")
+    info = models.OneToOneField(Info, on_delete=models.CASCADE, db_column="info")
+    city = models.ForeignKey(City, db_column="city", on_delete=models.SET_NULL, null=True, blank=True)
 
     class Meta:
         db_table = "Store"
+
+
+class DaySchedule(models.Model):
+    yearlyDate = models.ManyToManyField("YearlyDate", db_column="yearlyDate")
+    hasEvent = models.BooleanField(default=False, db_column="hasEvent")
+    hasDeals = models.BooleanField(default=False, db_column="hasDeals")
+    people = models.IntegerField(db_column="people")
+    price = models.DecimalField(max_digits=8, decimal_places=2, db_column="price")
+    availableNumberOfPeople = models.IntegerField(db_column="availableNumberOfPeople")
+    workingHoursFrom = models.CharField(max_length=128, db_column="workingHoursFrom")
+    workingHoursTo = models.CharField(max_length=128, db_column="workingHoursTo")
+    event = models.OneToOneField('Event', on_delete=models.DO_NOTHING, null=True, blank=True)
+    dayTimes = models.ManyToManyField("DayTime", db_column="dayTimes")
+    storeId = models.ForeignKey(Store, db_column="storeId", on_delete=models.CASCADE)
+    isSpecial = models.BooleanField(default=False, db_column="isSpecial")
+    floorPlanId = models.ForeignKey("FloorPlan", db_column="floorPlanId", on_delete=models.CASCADE)
+    barSeatsPlanId = models.ForeignKey("BarSeatsPlan", db_column="barSeatsPlanId", on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "DaySchedule"
+
+
+class SpecialDaySchedule(models.Model):
+    yearlyDate = models.ManyToManyField("YearlyDate", db_column="yearlyDate")
+    hasEvent = models.BooleanField(default=False, db_column="hasEvent")
+    hasDeals = models.BooleanField(default=False, db_column="hasDeals")
+    people = models.IntegerField(db_column="people")
+    price = models.DecimalField(max_digits=8, decimal_places=2, db_column="price")
+    availableNumberOfPeople = models.IntegerField(db_column="availableNumberOfPeople")
+    workingHours = models.CharField(max_length=128, db_column="workingHours")
+    event = models.OneToOneField('Event', on_delete=models.DO_NOTHING, null=True, blank=True)
+    dayTimes = models.ManyToManyField("DayTime", db_column="dayTimes")
+    storeId = models.ForeignKey(Store, db_column="storeId", on_delete=models.CASCADE)
+    isSpecial = models.BooleanField(default=False, db_column="isSpecial")
+    floorPlan = models.OneToOneField("FloorPlan", db_column="floorPlan", on_delete=models.CASCADE)
+    barSeatsPlan = models.OneToOneField("BarSeatsPlan", db_column="barSeatsPlan", on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "SpecialDaySchedule"
 
 
 class MenuTourImage(models.Model):
@@ -88,12 +124,13 @@ class MenuTourImage(models.Model):
 
 
 class ReviewsAverage(models.Model):
+    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId")
     entertainment = models.DecimalField(max_digits=3, decimal_places=2, db_column="entertainment")
     service = models.DecimalField(max_digits=3, decimal_places=2, db_column="service")
     place = models.DecimalField(max_digits=3, decimal_places=2, db_column="place")
     quality = models.DecimalField(max_digits=3, decimal_places=2, db_column="quality")
     averageStars = models.DecimalField(max_digits=3, decimal_places=2, db_column="averageStars")
-    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId")
+    starsCount = models.IntegerField(default=0, db_column="starsCount")
 
     class Meta:
         db_table = "ReviewsAverage"
@@ -121,19 +158,25 @@ class Reservation(models.Model):
     dealId = models.IntegerField(default=0, db_column="dealId")
     dealDescription = models.TextField(db_column="dealDescription")
     cancelled = models.BooleanField(default=False, db_column="cancelled")
-    comment = models.TextField(db_column="comment")
+    confirmed = models.BooleanField(default=False, db_column="confirmed")
+    notReal = models.BooleanField(db_column="notReal", default=False)
+    comment = models.TextField(db_column="comment", null=True, blank=True)
     couponCode = models.CharField(max_length=1024, db_column="couponCode")
     discount = models.CharField(max_length=8, default="0", db_column="discount")
     fullname = models.CharField(max_length=128, db_column="fullname")
     people = models.IntegerField(default=0, db_column="people")
     phone = models.CharField(max_length=64, db_column="phone")
     pointsburned = models.IntegerField(db_column="pointsburned")
-    price = models.IntegerField(default=0, db_column="price")
+    price = models.DecimalField(default=0, decimal_places=2, max_digits=6)
     bottles = models.IntegerField(default=0, db_column="bottles")
     wishDate = models.DateField(db_column="wishDate")
     pointswon = models.IntegerField(db_column="pointswon")
     storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=False, blank=False)
-    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True)
+    simpleUserId = models.OneToOneField('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True)
+    dayScheduleId = models.ForeignKey(DaySchedule, db_column="dayScheduleId", null=True, blank=True,
+                                      on_delete=models.CASCADE)
+    specialDayScheduleId = models.ForeignKey(SpecialDaySchedule, db_column="specialDayScheduleId",
+                                             on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "Reservation"
@@ -167,14 +210,13 @@ class FloorPlan(models.Model):
 class Seat(models.Model):
     floorPlanId = models.ForeignKey(FloorPlan, on_delete=models.CASCADE, db_column="floorPlanId")
     seatsInfoId = models.ForeignKey('SeatsInfo', on_delete=models.CASCADE, db_column="seatsInfoId")
-    seatsInfoDetails = models.ManyToManyField('SeatsInfoDetails', db_column="seatsInfoDetails")
 
     class Meta:
         db_table = "Seat"
 
 
 class SeatsInfo(models.Model):
-    seatId = models.CharField(max_length=256, db_column="seatId")
+    seatId = models.CharField(max_length=256, db_column="seatId", null=True, blank=True)
 
     class Meta:
         db_table = "SeatsInfo"
@@ -186,6 +228,7 @@ class SeatsInfoDetails(models.Model):
     minPeople = models.IntegerField(db_column="minPeople")
     maxPeople = models.IntegerField(db_column="maxPeople")
     minPrice = models.DecimalField(max_digits=8, decimal_places=2, db_column="minPrice")
+    seatId = models.ForeignKey(Seat, db_column="seatId", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "SeatsInfoDetails"
@@ -193,7 +236,7 @@ class SeatsInfoDetails(models.Model):
 
 class ReservationSeatsInfo(models.Model):
     seat = models.OneToOneField(Seat, on_delete=models.CASCADE, db_column="seat")
-    seatInfoDetailsId = models.ForeignKey(SeatsInfoDetails, on_delete=models.CASCADE, db_column="seatInfoDetailsId")
+    seatInfoDetailsId = models.OneToOneField(SeatsInfoDetails, on_delete=models.CASCADE, db_column="seatInfoDetailsId")
     reservationId = models.ForeignKey(Reservation, on_delete=models.CASCADE, db_column="reservationId")
 
     class Meta:
@@ -279,25 +322,9 @@ class YearlyDate(models.Model):
         db_table = "YearlyDate"
 
 
-class WeeklySchedule(models.Model):
-    hasEvent = models.BooleanField(default=False, db_column="hasEvent")
-    hasDeals = models.BooleanField(default=False, db_column="hasDeals")
-    people = models.IntegerField(db_column="people")
-    price = models.DecimalField(max_digits=8, decimal_places=2, db_column="price")
-    availableNumberOfPeople = models.IntegerField(db_column="availableNumberOfPeople")
-    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId")
-    event = models.OneToOneField('Event', on_delete=models.DO_NOTHING, null=True, blank=True)
-    # TODO check if it's one to one
-    yearlyDate = models.ForeignKey(YearlyDate, on_delete=models.CASCADE, db_column="yearlyDate")
-
-    class Meta:
-        db_table = "WeeklySchedule"
-
-
 class DayTime(models.Model):
     hours = models.CharField(max_length=16, db_column="hours")
     minutes = models.CharField(max_length=16, db_column="minutes")
-    weeklyScheduleId = models.ForeignKey(WeeklySchedule, on_delete=models.CASCADE, db_column="weeklyScheduleId")
 
     class Meta:
         db_table = "DayTime"
@@ -308,14 +335,14 @@ class Deal(models.Model):
     price = models.DecimalField(max_digits=7, decimal_places=2, db_column="price")
     description = models.TextField(db_column="description")
     quantity = models.IntegerField(db_column="quantity")
-    weeklyScheduleId = models.ForeignKey(WeeklySchedule, on_delete=models.CASCADE, db_column="weeklyScheduleId", null=True)
+    dayScheduleId = models.ForeignKey(DaySchedule, on_delete=models.CASCADE, db_column="dayScheduleId", null=True,
+                                      blank=True)
+    specialDayScheduleId = models.ForeignKey(SpecialDaySchedule, on_delete=models.CASCADE,
+                                             db_column="specialDayScheduleId", null=True, blank=True)
     simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.CASCADE, db_column="simpleUserId", null=True)
 
     class Meta:
         db_table = "Deal"
-
-
-# Cities (City) table here
 
 
 class MusicType(models.Model):
@@ -327,7 +354,8 @@ class MusicType(models.Model):
 
 class Music(models.Model):
     musicType = models.ForeignKey(MusicType, on_delete=models.CASCADE)
-    weeklyScheduleId = models.ForeignKey(WeeklySchedule, on_delete=models.CASCADE, db_column="weeklyScheduleId")
+
+    # weeklyScheduleId = models.ForeignKey(WeeklySchedule, on_delete=models.CASCADE, db_column="weeklyScheduleId")
 
     class Meta:
         db_table = "Music"
@@ -610,3 +638,33 @@ class Subscriptions(models.Model):
 
     class Meta:
         db_table = "Subscriptions"
+
+
+class Image(models.Model):
+    objectUrl = models.TextField(db_column="objectUrl")
+    lastModified = models.IntegerField(db_column="lastModified")
+    lastModifiedDate = models.DateField(db_column="lastModifiedDate")
+    name = models.CharField(max_length=256)
+    size = models.IntegerField(db_column="size")
+    type = models.CharField(max_length=128)
+    webkitRelativePath = models.TextField(db_column="webkitRelativePath")
+
+    class Meta:
+        db_table = "Image"
+
+
+class MenuGroup(models.Model):
+    label = models.CharField(max_length=128)
+    value = models.CharField(max_length=256)
+
+    class Meta:
+        db_table = "MenuGroup"
+
+
+class MenuGroupItem(models.Model):
+    label = models.CharField(max_length=128)
+    value = models.CharField(max_length=256)
+    menuGroupId = models.ForeignKey(MenuGroup, db_column="menuGroupId", on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "MenuGroupItem"
