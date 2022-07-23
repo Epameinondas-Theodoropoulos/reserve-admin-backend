@@ -12,49 +12,27 @@ from ReserveBackendApi.settings import EMAIL_HOST_USER
 
 class ListingService:
     @staticmethod
-    def getStoreListing(request_data):
-        for music_id in request_data["musicIds"]:
-            models.WeeklySchedule.objects.music_set.filter
-
-        args = [request_data["storeType"]]
-        query = f"""SELECT Store.id, name, stars, starsCount, hasEvent, hasDeals,
-                           attachmentId, price, availableNumberOfPeople,
-                           storeType, storeOpen FROM Store JOIN WeeklySchedule WS on Store.id = WS.storeId
-                           JOIN Music M on WS.id = M.weeklyScheduleId JOIN MusicType MT on M.musicType_id = MT.id
-                    JOIN YearlyDate YD on WS.yearlyDate = YD.id WHERE YD.date = '{request_data["currentDate"]}'
-                   AND Store.storeType = %s"""
-        # data = models.Store.objects.raw(query, request_data["currentDate"], request_data["storeType"])
-        if "hasDeals" in request_data:
-            query += " AND hasDeals = %s"
-            # data = data.filter(hasDeals=request_data["hasDeals"])
-            args.append(request_data["hasDeals"])
-        if "hasEvent" in request_data:
-            query += " AND hasEvent = %s"
-            # data = data.filter(hasDeals=request_data["hasEvent"])
-            args.append(request_data["hasEvent"])
-
-        data = models.Store.objects.raw(query, args)
-        serializer = serializers.ListingSerializer(data, many=True)
-        print(data.query)
-        return serializer.data
-
-    @staticmethod
     def getListing(request_data, pageSize, pageNumber):
         sortBy = 1
         if 'sortBy' in request_data:
             sortBy = request_data['sortBy']
 
-        q = Q(weeklyschedule__yearlyDate__date=request_data['currentDate'])
-        query = models.Store.objects.filter(storeType=request_data['storeType']). \
-            prefetch_related('weeklyschedule_set__yearlyDate', 'weeklyschedule_set__music_set__musicType',
-                             'floorPlan__seat_set__seatsInfoDetails', 'address__province',
+        query = models.Store.objects.filter(storeType=request_data['storeType'], dayschedule__yearlyDate__date=request_data['currentDate'],
+                                            specialdayschedule__yearlyDate__date=request_data['currentDate']). \
+            prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
+                             'specialdayschedule_set__music_set__musicType',
+                             'dayschedule_set__floorPlanId__seat_set__seatsinfodetails_set', 'address__province',
                              'address__postalCode__cityId')
 
+        models.Store.objects.filter()
+
+        q = Q()
+
         if 'hasParties' in request_data:
-            q &= Q(weeklyschedule__hasEvent=request_data['hasParties'])
+            q &= Q(dayschedule__hasEvent=request_data['hasParties'], specialdayschedule__hasEvent=request_data['hasParties'])
 
         if 'hasDeals' in request_data:
-            q &= Q(weeklyschedule__hasDeals=request_data['hasParties'])
+            q &= Q(dayschedule__hasDeals=request_data['hasDeals'], specialdayschedule__hasDeals=request_data['hasDeals'])
 
         if 'cityId' in request_data:
             q &= Q(address__postalCode__cityId=request_data['cityId'])
@@ -63,7 +41,7 @@ class ListingService:
 
         if 'musicIds' in request_data:
             for musicId in request_data['musicIds']:
-                query = query.filter(weeklyschedule__music__musicType=musicId)
+                query = query.filter(dayschedule__music__musicType=musicId, specialdayschedule__music__musicType=musicId)
 
         if pageSize is not None:
             query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
@@ -71,11 +49,13 @@ class ListingService:
         data = []
         for q in query:
             isOpen = q.storeOpen
-            ws = q.weeklyschedule_set.first()
-            minimumReservationPrice = ws.price
-            minimumReservationPersons = ws.people
+            ds = q.dayschedule_set.first()
+            if ds.isSpecial:
+                ds = q.specialdayschedule_set.first()
+            minimumReservationPrice = ds.price
+            minimumReservationPersons = ds.people
             if q.floorPlanEnabled:
-                seats = q.floorPlan.seat_set.all()
+                seats = ds.floorPlanId.seat_set.all()
                 for seat in seats:
                     for detail in seat.seatsInfoDetails.all():
                         if int(detail.people) < minimumReservationPersons:
@@ -89,8 +69,8 @@ class ListingService:
                 'city': q.address.province.name,
                 'stars': q.stars if isOpen else None,
                 'starsCount': q.starsCount if isOpen else None,
-                'hasParties': ws.hasEvent if isOpen else None,
-                'hasDeals': ws.hasDeals if isOpen else None,
+                'hasParties': ds.hasEvent if isOpen else None,
+                'hasDeals': ds.hasDeals if isOpen else None,
                 'attachmentId': q.attachmentId,
                 'minimumReservationPrice': minimumReservationPrice if isOpen else None,
                 'minimumReservationPersons': minimumReservationPersons if isOpen else None,
@@ -328,3 +308,59 @@ class PointsConfigurationService:
         serializer = serializers.PointsConfigurationSerializer(pointsConfigurations, many=True)
 
         return serializer.data
+
+
+class FeaturedService:
+    @staticmethod
+    def retrieveFeaturedEvents():
+        retrieveFeaturedEventsQuerySet = models.FeaturedEvent.objects.prefetch_related("event", "store").all()
+        retrieveFeaturedEventsResponse = []
+        for query in retrieveFeaturedEventsQuerySet:
+            query: models.FeaturedEvent
+            retrieveFeaturedEventsResponse.append({
+                "id": query.store.id,
+                "storeType": query.store.storeType,
+                "eventName": query.event.eventName,
+                "eventTexts": query.event.eventText,
+                "eventImg": serializers.ImageSerializer(query.event.eventImg).data
+            })
+        return retrieveFeaturedEventsResponse
+
+    @staticmethod
+    def retrieveFeaturedStores():
+        retrieveFeaturedEventsQuerySet = models.FeaturedStore.objects.prefetch_related("event", "store").all()
+        retrieveFeaturedEventsResponse = []
+        for query in retrieveFeaturedEventsQuerySet:
+            query: models.FeaturedEvent
+            retrieveFeaturedEventsResponse.append({
+                "id": query.store.id,
+                "storeType": query.store.storeType,
+                "eventName": query.event.eventName,
+                "eventTexts": query.event.eventText,
+                "eventImg": serializers.ImageSerializer(query.event.eventImg).data
+            })
+        return retrieveFeaturedEventsResponse
+
+
+class CityService:
+    @staticmethod
+    def retrieveCities(data):
+        currentCity = models.City.objects.filter(postcode__code=data.postalCode, countryCode=data.countryCode).first()
+        currentCitySerializer = serializers.RetrieveCitiesSerializer(currentCity)
+        cities = models.City.objects.all()
+        citiesSerializer = serializers.RetrieveCitiesSerializer(cities, many=True)
+
+        data = {
+            "currentCity": currentCitySerializer.data,
+            "cities": citiesSerializer.data
+        }
+        return data
+
+
+class MusicService:
+    @staticmethod
+    def retrieveMusicCategories():
+        musicCategories = models.MusicType.objects.all()
+        musicCategoriesSerializer = serializers.RetrieveMusicCategoriesSerializer(musicCategories, many=True)
+
+        return musicCategoriesSerializer.data

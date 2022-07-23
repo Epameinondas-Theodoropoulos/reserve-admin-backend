@@ -166,3 +166,27 @@ def deleteNotification(request):
     if 'Authorization' not in request.headers:
         return Response(status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
+
+
+@api_view(['GET'])
+def retrieveFeaturedEvents(request):
+    data = services.FeaturedService.retrieveFeaturedEvents()
+    return Response(data, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def retrieveCities(request):
+    data = services.CityService.retrieveCities(request.data)
+    return Response(data, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+def retrieveFeaturedStores(request):
+    data = services.FeaturedService.retrieveFeaturedStores()
+    return Response(data, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+def retrieveMusicCategories(request):
+    data = services.MusicService.retrieveMusicCategories()
+    return Response(data, status=status.HTTP_200_OK)

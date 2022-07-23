@@ -152,11 +152,11 @@ AUTHENTICATION_BACKENDS = (
 
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = 'smtp-mail.outlook.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = "meintsot01@outlook.com"
-EMAIL_HOST_PASSWORD = "28212821aaa"
+EMAIL_HOST = 'winzone62.grserver.gr'
+EMAIL_PORT = 465
+EMAIL_USE_SSL = True
+EMAIL_HOST_USER = "info@res-e-rve.gr"
+EMAIL_HOST_PASSWORD = "F94$mit2"
 
 SMS_API_KEY = "NGI3YTUxNDYzMTY2NzQ0ZjZkNzE3NzZiNmM3NDQ1NTU="
 SMS_SENDER = "Reserve"

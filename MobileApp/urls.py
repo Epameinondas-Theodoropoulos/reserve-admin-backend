@@ -18,4 +18,9 @@ urlpatterns = [
     # re_path("^profile/favouritesStores/$"),
     path('shared/notifications', views.retrieveNotifications),
     re_path(r'^shared/notifications/$', views.deleteNotification),
+    path("shared/featuredEvents", views.retrieveFeaturedEvents),
+    path("shared/cities", views.retrieveCities),
+    # pending Nodas response
+    path("shared/featuredStores", views.retrieveFeaturedStores),
+    path("shared/musicCategories", views.retrieveMusicCategories),
 ]

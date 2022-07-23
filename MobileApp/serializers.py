@@ -40,3 +40,34 @@ class PointsConfigurationSerializer(ModelSerializer):
     class Meta:
         model = models.PointsConfiguration
         fields = ["storeId", "text", "value"]
+
+
+class FeaturedEventStoreSerializer(ModelSerializer):
+    class Meta:
+        model = models.Store
+        fields = ["storeId", "storeType"]
+
+
+class FeaturedEventsEventSerializer(ModelSerializer):
+    class Meta:
+        model = models.Event
+        fields = ["eventName", "eventText", "eventImg"]
+
+
+class ImageSerializer(ModelSerializer):
+    class Meta:
+        model = models.Image
+        fields = "__all__"
+        exclude = ["id"]
+
+
+class RetrieveCitiesSerializer(ModelSerializer):
+    class Meta:
+        model = models.City
+        fields = ["id", "name"]
+
+
+class RetrieveMusicCategoriesSerializer(ModelSerializer):
+    class Meta:
+        model = models.MusicType
+        fields = "__all__"
