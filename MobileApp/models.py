@@ -396,6 +396,7 @@ class SpecialDaySchedule(models.Model):
 
 
 class DayTime(models.Model):
+    enabled = models.BooleanField(default=True, db_column="enabled")
     hours = models.CharField(max_length=16, db_column="hours")
     minutes = models.CharField(max_length=16, db_column="minutes")
     discount = models.CharField(max_length=64, db_column="discount", null=True, blank=True)
