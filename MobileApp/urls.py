@@ -1,4 +1,5 @@
 from django.urls import path, re_path
+from requests import request
 from . import views
 
 
@@ -23,4 +24,14 @@ urlpatterns = [
     # pending Nodas response
     path("shared/featuredStores", views.retrieveFeaturedStores),
     path("shared/musicCategories", views.retrieveMusicCategories),
+    path("user/deleteAccount", views.deleteAccount),
+    path("sideMenu/privacy/saveNewsLetters", views.saveNewsLetters),
+    path("sideMenu/about/whatIs", views.whatIs),
+    path("sideMenu/about/howItWorks", views.howItWorks),
+    path("sideMenu/about/faq", views.faq),
+    path("sideMenu/about/termsOfUse", views.termsOfUse),
+    path("sideMenu/about/privacyPolicy", views.privacyPolicy),
+    path("sideMenu/communication", views.retrieveCommunication),
+    path("sideMenu/errorReport/report", views.submitReport),
+    path("listing/searchWithLetters", views.searchWithLetters),
 ]

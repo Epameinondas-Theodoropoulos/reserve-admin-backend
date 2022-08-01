@@ -508,7 +508,7 @@ class Notification(models.Model):
 
 class RecentSearch(models.Model):
     searchText = models.CharField(max_length=256, db_column="searchText")
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateField(db_column="createDate", auto_now_add=True)
     simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.CASCADE, db_column="simpleUserId")
 
     class Meta:
@@ -634,6 +634,8 @@ class GeneralInformation(models.Model):
         ("HOW_IT_WORKS", "how-it-works"),
         ("TERMS_OF_USE", "terms-of-use"),
         ("PRIVACY_POLICY", "privacy-policy"),
+        ("EMAIL", "email"),
+        ("TELEPHONE", "telephone")
     )
 
     type = models.CharField(max_length=16, choices=types, db_column="type")
@@ -745,7 +747,7 @@ class ErrorReport(models.Model):
     email = models.CharField(max_length=256, db_column="email")
     fullname = models.CharField(max_length=256, db_column="fullname")
     description = models.TextField(db_column="description")
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateField(db_column="createDate", auto_now_add=True)
 
     class Meta:
         db_table = "ErrorReport"

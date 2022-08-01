@@ -1,3 +1,4 @@
+from dataclasses import fields
 from rest_framework.serializers import ModelSerializer, Serializer
 from rest_framework import serializers
 from . import models
@@ -71,3 +72,21 @@ class RetrieveMusicCategoriesSerializer(ModelSerializer):
     class Meta:
         model = models.MusicType
         fields = "__all__"
+
+
+class FaqSerializer(ModelSerializer):
+    class Meta:
+        model = models.Faq
+        fields = ['question', 'answer']
+
+
+class RetrieveCommunicationSerializer(ModelSerializer):
+    class Meta:
+        model = models.GeneralInformation
+        fields = ['type', 'description']
+
+
+class SubmitReportSerializer(ModelSerializer):
+    class Meta:
+        model = models.ErrorReport
+        fields = ['email', 'fullname', 'description']

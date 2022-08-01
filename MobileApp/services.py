@@ -1,3 +1,4 @@
+from errno import errorcode
 from . import models
 from . import serializers
 from . import faults
@@ -261,6 +262,15 @@ class UserService:
 
         return {"success": True}
 
+    @staticmethod
+    def deleteAccount(token):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("User not found!", error_code=error_codes.USER_NOT_FOUND)
+        
+        user.delete()
+        return {"success": True}
+
 
 class ProfileService:
     @staticmethod
@@ -364,3 +374,97 @@ class MusicService:
         musicCategoriesSerializer = serializers.RetrieveMusicCategoriesSerializer(musicCategories, many=True)
 
         return musicCategoriesSerializer.data
+
+
+class NewsLettersService:
+    @staticmethod
+    def saveNewsLetters(data, token):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser: models.SimpleUser = user.simpleUser
+        simpleUser.newsLetters = data["newsLetters"]
+        simpleUser.save()
+
+    @staticmethod
+    def retrieveNewLetters(token):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser: models.SimpleUser = user.simpleUser
+        return {"newsLetters": simpleUser.newsLetters}
+
+
+class GeneralInformationService:
+    @staticmethod
+    def whatIs():
+        whatIs: models.GeneralInformation = models.GeneralInformation.objects.filter(type='what-is').first()
+        if whatIs is None:
+            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+        return whatIs.description
+
+    @staticmethod
+    def howItWorks():
+        howItWorks: models.GeneralInformation = models.GeneralInformation.objects.filter(type='how-it-works').first()
+        if howItWorks is None:
+            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+        return howItWorks.description
+
+    @staticmethod
+    def faq():
+        faq: models.Faq = models.Faq.objects.all()
+        serializer = serializers.FaqSerializer(faq, many=True)
+        return serializer.data
+
+    @staticmethod
+    def termsOfUse():
+        termsOfUse: models.GeneralInformation = models.GeneralInformation.objects.filter(type='terms-of-use').first()
+        if termsOfUse is None:
+            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+        return termsOfUse.description
+
+    @staticmethod
+    def privacyPolicy():
+        privacyPolicy: models.GeneralInformation = models.GeneralInformation.objects.filter(type='privacy-policy').first()
+        if privacyPolicy is None:
+            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+        return privacyPolicy.description
+
+    @staticmethod
+    def retrieveCommunication():
+        communications = models.GeneralInformation.objects.filter(type__in=['email', 'telephone']).first()
+        if len(communications) == 0:
+            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+        serializer = serializers.RetrieveCommunicationSerializer(communications, many=True)
+        return serializer.data
+
+    @staticmethod
+    def submitReport(data):
+        serializer = serializers.SubmitReportSerializer(data=data)
+        if not serializer.is_valid():
+            raise faults.ServiceFault('Invalid entry!', error_code=error_codes.INVALID_ENTRY)
+        serializer.save()
+        return {"success":True}
+
+
+class SearchService:
+    @staticmethod
+    def searchWithLetters(data, token):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser: models.SimpleUser = user.simpleUser
+
+        models.RecentSearch.objects.create(searchText=data['letters'], simpleUser=simpleUser)
+
+        stores = models.Store.objects.filter(storeType=data['storeType'], name__icontains=data['letters'])
+
+        query = models.Store.objects.filter(storeType=request_data['storeType'], dayschedule__yearlyDate__date=request_data['currentDate'],
+                                            specialdayschedule__yearlyDate__date=request_data['currentDate']). \
+            prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
+                             'specialdayschedule_set__music_set__musicType',
+                             'dayschedule_set__floorPlanId__seat_set__seatsinfodetails_set', 'address__province',
+                             'address__postalCode__cityId')

@@ -1,3 +1,4 @@
+from django.http import response
 from rest_framework.decorators import api_view
 from . import services
 from rest_framework.response import Response
@@ -190,3 +191,109 @@ def retrieveFeaturedStores(request):
 def retrieveMusicCategories(request):
     data = services.MusicService.retrieveMusicCategories()
     return Response(data, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def saveNewsLetters(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+    if request.method == "POST":
+        services.NewsLettersService.saveNewsLetters(token, request.data)
+        return Response(status=status.HTTP_200_OK)
+
+    return Response(services.NewsLettersService.retrieveNewLetters(token), status=status.HTTP_200_OK)
+
+
+@api_view(['DELETE'])
+def deleteAccount(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+    return Response(services.UserService.deleteAccount(token), status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+def whatIs(request):
+    try:
+        data = services.GeneralInformationService.whatIs()
+        return response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+
+@api_view(['GET'])
+def howItWorks(request):
+    try:
+        data = services.GeneralInformationService.howItWorks()
+        return response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+
+@api_view(['GET'])
+def faq(request):
+    data = services.GeneralInformationService.faq()
+    return response(data, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+def termsOfUse(request):
+    try:
+        data = services.GeneralInformationService.termsOfUse()
+        return response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+
+@api_view(['GET'])
+def privacyPolicy(request):
+    try:
+        data = services.GeneralInformationService.privacyPolicy()
+        return response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+
+@api_view(['GET'])
+def retrieveCommunication(request):
+    try:
+        data = services.GeneralInformationService.retrieveCommunitcation()
+        return response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+
+@api_view(['POST'])
+def submitReport(request):
+    try:
+        result = services.GeneralInformationService.submitReport(request.data)
+        return response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['POST'])
+def searchWithLetters(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+    try:
+        result = services.GeneralInformationService.searchWithLetters(request.data, token)
+        return response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
