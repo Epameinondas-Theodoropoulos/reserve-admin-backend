@@ -4,7 +4,7 @@ from . import views
 
 
 urlpatterns = [
-    re_path(r'^Listing/storeListing/$', views.storeListing),
+    re_path(r'^Listing/storeListing$', views.storeListing),
     path("auth/register", views.register),
     path("auth/facebookRegister", views.facebookRegister),
     path("auth/googleRegister", views.facebookRegister),
@@ -18,7 +18,7 @@ urlpatterns = [
     path("profile/pointsEarned", views.retrievePointsEarned),
     # re_path("^profile/favouritesStores/$"),
     path('shared/notifications', views.retrieveNotifications),
-    re_path(r'^shared/notifications/$', views.deleteNotification),
+    re_path(r'^shared/notifications$', views.deleteNotification),
     path("shared/featuredEvents", views.retrieveFeaturedEvents),
     path("shared/cities", views.retrieveCities),
     # pending Nodas response
@@ -34,4 +34,23 @@ urlpatterns = [
     path("sideMenu/communication", views.retrieveCommunication),
     path("sideMenu/errorReport/report", views.submitReport),
     path("listing/searchWithLetters", views.searchWithLetters),
+    re_path(r'^listing/searchAllStores$', views.searchAllStores),
+    re_path(r'^profile/favouritesStores$', views.retrieveFavouritesStores),
+    re_path(r'^profile/userReviewsReservations$', views.retrieveUserReviewsReservations),
+    re_path(r'^storeProfile/storeReviews$', views.retrieveStoreReviews),
+    path("storeStepDeals/storeDealsSchedule", views.retrieveStoreDealsSchedule),
+    re_path(r'^reservations/allValidReservations$', views.retrieveAllValidReservations),
+    re_path(r'^reservations/allCanceledReservations$', views.retrieveAllCanceledReservations),
+    re_path(r'^reservations/reservation$', views.retrieveReservation),
+    re_path(r'^reservations/canceledReservation$', views.cancelReservation),
+    re_path(r'^reservations/existingReview$', views.retrieveExistingReview),
+    path("reservations/sendUserReview", views.storeUserReview),
+    path("reservations/reviewDetailTypes", views.retrieveReviewDetailTypes),
+    path("storeProfile/setFavourite", views.setFavourite),
+    re_path(r'^storeProfile/getFavourite$', views.getFavourite),
+    re_path(r'^storeProfile/setFavourite$', views.setFavourite),
+    re_path(r'^storeProfile/alreadyReservation$', views.alreadyReservation),
+    # re_path(r'^storeProfile/menuTourImages/(?:show=(?P<show>\d+)/)?$', views.menuTourImages),
+    re_path(r'^storeProfile/menuTourImages$', views.menuTourImages),
+    path("listing/recentReservations", views.retrieveRecentReservations),
 ]

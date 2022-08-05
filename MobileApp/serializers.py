@@ -4,6 +4,12 @@ from rest_framework import serializers
 from . import models
 
 
+class ImageSerializer(ModelSerializer):
+    class Meta:
+        model = models.Image
+        fields = ['objectUrl', 'lastModified', 'lastModifiedDate', 'name', 'size', 'type', 'webkitRelativePath']
+
+
 class FullNameSerializer(ModelSerializer):
     class Meta:
         model = models.User
@@ -55,13 +61,6 @@ class FeaturedEventsEventSerializer(ModelSerializer):
         fields = ["eventName", "eventText", "eventImg"]
 
 
-class ImageSerializer(ModelSerializer):
-    class Meta:
-        model = models.Image
-        fields = "__all__"
-        exclude = ["id"]
-
-
 class RetrieveCitiesSerializer(ModelSerializer):
     class Meta:
         model = models.City
@@ -90,3 +89,21 @@ class SubmitReportSerializer(ModelSerializer):
     class Meta:
         model = models.ErrorReport
         fields = ['email', 'fullname', 'description']
+
+
+class DealDayTimeSerializer(ModelSerializer):
+    class Meta:
+        model = models.DayTime
+        fields = ['hours', 'minutes']
+
+
+class ReservationPointsOfferSerializer(ModelSerializer):
+    class Meta:
+        model = models.ReservationPointsOffer
+        fields = ["text", "value"]
+
+
+class ReviewDetailsSerializer(ModelSerializer):
+    class Meta:
+        model = models.ReviewDetailsType
+        fields = ["code", "name", "description"]

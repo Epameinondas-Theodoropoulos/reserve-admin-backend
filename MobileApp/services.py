@@ -9,6 +9,7 @@ from geopy.distance import distance
 from rest_framework.authtoken.models import Token
 from django.core.mail import send_mail
 from ReserveBackendApi.settings import EMAIL_HOST_USER
+import datetime
 
 
 class ListingService:
@@ -18,31 +19,35 @@ class ListingService:
         if 'sortBy' in request_data:
             sortBy = request_data['sortBy']
 
-        query = models.Store.objects.filter(storeType=request_data['storeType'], dayschedule__yearlyDate__date=request_data['currentDate'],
-                                            specialdayschedule__yearlyDate__date=request_data['currentDate']). \
+        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date=request_data['currentDate']) |
+                                            Q(specialdayschedule__yearlyDate__date=request_data['currentDate']),
+                                            storeType=request_data['storeType']). \
             prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
                              'specialdayschedule_set__music_set__musicType',
                              'dayschedule_set__floorPlanId__seat_set__seatsinfodetails_set', 'address__province',
-                             'address__postalCode__cityId')
+                             'address__postalCode__cityId', "reviewsDetail").distinct()
 
         models.Store.objects.filter()
 
         q = Q()
 
         if 'hasParties' in request_data:
-            q &= Q(dayschedule__hasEvent=request_data['hasParties'], specialdayschedule__hasEvent=request_data['hasParties'])
+            q &= Q(dayschedule__hasEvent=request_data['hasParties']) | Q(
+                specialdayschedule__hasEvent=request_data['hasParties'])
 
         if 'hasDeals' in request_data:
-            q &= Q(dayschedule__hasDeals=request_data['hasDeals'], specialdayschedule__hasDeals=request_data['hasDeals'])
+            q &= Q(dayschedule__hasDeals=request_data['hasDeals']) | Q(
+                specialdayschedule__hasDeals=request_data['hasDeals'])
 
         if 'cityId' in request_data:
             q &= Q(address__postalCode__cityId=request_data['cityId'])
 
-        query = query.filter(q)
+        query = query.filter(q).distinct()
 
         if 'musicIds' in request_data:
             for musicId in request_data['musicIds']:
-                query = query.filter(dayschedule__music__musicType=musicId, specialdayschedule__music__musicType=musicId)
+                query = query.filter(Q(dayschedule__music__musicType=musicId) | Q(
+                    specialdayschedule__music__musicType=musicId)).distinct()
 
         if pageSize is not None:
             query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
@@ -51,7 +56,7 @@ class ListingService:
         for q in query:
             isOpen = q.storeOpen
             ds = q.dayschedule_set.first()
-            if ds.isSpecial:
+            if ds.isSpecial or ds is None:
                 ds = q.specialdayschedule_set.first()
             minimumReservationPrice = ds.price
             minimumReservationPersons = ds.people
@@ -68,11 +73,11 @@ class ListingService:
                 'id': q.id,
                 'name': q.name,
                 'city': q.address.province.name,
-                'stars': q.stars if isOpen else None,
-                'starsCount': q.starsCount if isOpen else None,
+                'stars': q.reviewsDetail.averageStars if isOpen else None,
+                'starsCount': q.reviewsDetail.starsCount if isOpen else None,
                 'hasParties': ds.hasEvent if isOpen else None,
                 'hasDeals': ds.hasDeals if isOpen else None,
-                'attachmentId': q.attachmentId,
+                'attachmentId': serializers.ImageSerializer(q.attachmentId).data,
                 'minimumReservationPrice': minimumReservationPrice if isOpen else None,
                 'minimumReservationPersons': minimumReservationPersons if isOpen else None,
                 'storeType': q.storeType,
@@ -94,6 +99,28 @@ class ListingService:
         elif sortBy == 4:
             data.sort(key=lambda x: x['stars'], reverse=True)
         return data
+
+    @staticmethod
+    def retrieveRecentReservations(token):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+        query = models.Reservation.objects.filter(simpleUserId=simpleUser).prefetch_related('storeId')[:6]
+
+        data = []
+        for q in query:
+            d = {
+              "id": q.id,
+              "name": q.storeId.name,
+              "storeAttachmentId": q.storeId.attachment.id,
+              "storeId": q.storeId.id
+            }
+            data.append(d)
+
+        return data
+
 
 
 class NotificationService:
@@ -267,7 +294,7 @@ class UserService:
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
             raise faults.ServiceFault("User not found!", error_code=error_codes.USER_NOT_FOUND)
-        
+
         user.delete()
         return {"success": True}
 
@@ -309,6 +336,137 @@ class ProfileService:
         user.save()
 
         return {"success": True}
+
+    @staticmethod
+    def retrieveFavouritesStores(token, pageNumber=1, pageSize=None):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date=datetime.datetime.now()) |
+                                            Q(specialdayschedule__yearlyDate__date=datetime.datetime.now()),
+                                            favourite__simpleUserId=simpleUser). \
+            prefetch_related('dayschedule_set__yearlyDate', "specialdayschedule_set__yearlyDate",
+                             'dayschedule_set__music_set__musicType',
+                             'specialdayschedule_set__music_set__musicType',
+                             'dayschedule_set__floorPlanId__seat_set__seatsinfodetails_set', 'address__province',
+                             'address__postalCode__cityId', 'reviewsDetail', 'favourite_set').distinct()
+
+        if pageSize is not None:
+            query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
+
+        data = []
+        for q in query:
+            isOpen = q.storeOpen
+            ds = q.dayschedule_set.first()
+            if ds.isSpecial or ds is None:
+                ds = q.specialdayschedule_set.first()
+            minimumReservationPrice = ds.price
+            minimumReservationPersons = ds.people
+            if q.floorPlanEnabled:
+                seats = ds.floorPlanId.seat_set.all()
+                for seat in seats:
+                    for detail in seat.seatsInfoDetails.all():
+                        if int(detail.people) < minimumReservationPersons:
+                            minimumReservationPersons = int(detail.people)
+                        if minimumReservationPrice > int(detail.minPrice):
+                            minimumReservationPrice = int(detail.minPrice)
+
+            d = {
+                'id': q.id,
+                'name': q.name,
+                'city': q.address.province.name,
+                'stars': q.reviewsDetail.averageStars if isOpen else None,
+                'starsCount': q.reviewsDetail.starsCount if isOpen else None,
+                'hasParties': ds.hasEvent if isOpen else None,
+                'hasDeals': ds.hasDeals if isOpen else None,
+                'attachmentId': serializers.ImageSerializer(q.attachment).data,
+                'minimumReservationPrice': minimumReservationPrice if isOpen else None,
+                'minimumReservationPersons': minimumReservationPersons if isOpen else None,
+                'storeType': q.storeType,
+                'isOpen': isOpen
+            }
+            data.append(d)
+
+        return data
+
+    @staticmethod
+    def retrieveUserReviewsReservations(token, reservationId=None, pageNumber=1, pageSize=None):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        if reservationId is not None:
+            query = models.Review.objects.filter(simpleUserId=simpleUser) \
+                .prefetch_related('reservation__storeId__address', 'storeId__address__province',
+                                  'storeId__address__postalCode', "storeId__city")
+        else:
+            query = models.Review.objects.filter(simpleUserId=simpleUser) \
+                .prefetch_related('reservation__storeId__address', 'storeId__address__province',
+                                  'storeId__address__postalCode', "storeId__city")
+
+        if pageSize is not None:
+            query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
+
+        data = []
+
+        for q in query:
+            d = {
+                "review": {
+                    "header": {
+                        "storeId": q.storeId.id,
+                        "averageStars": q.averageStars,
+                        "comment": q.comment,
+                        "createDate": q.createDate,
+                        "reservationId": q.reservation.id,
+                        "firstName": simpleUser.firstname
+                    },
+                    "detail": [
+                        {
+                            "stars": q.entertainment,
+                            "type": 1
+                        },
+                        {
+                            "stars": q.place,
+                            "type": 3
+                        },
+                        {
+                            "stars": q.service,
+                            "type": 2
+                        },
+                        {
+                            "stars": q.quality,
+                            "type": 4
+                        }
+                    ],
+                    "reservation": {
+                        "id": q.reservation.id,
+                        "address": {
+                            "address": q.storeId.address.address,
+                            "city": q.storeId.city.name,
+                            "postalCode": q.storeId.address.postalCode.code,
+                            "coordinates": {
+                                "lat": q.storeId.address.latitude,
+                                "lon": q.storeId.address.longitude
+                            }
+                        },
+                        "storeId": q.storeId.id,
+                        "storeName": q.storeId.name,
+                        "storeType": q.storeId.storeType,
+                        "storeAttachmentId": q.storeId.attachment.id,
+                        "storeBannerId": q.storeId.banner.id
+                    }
+                }
+            }
+            data.append(d)
+
+        if reservationId is not None:
+            return data[0] if len(data) > 0 else None
+        return data
 
 
 class PointsConfigurationService:
@@ -420,14 +578,14 @@ class GeneralInformationService:
 
     @staticmethod
     def termsOfUse():
-        termsOfUse: models.GeneralInformation = models.GeneralInformation.objects.filter(type='terms-of-use').first()
+        termsOfUse = models.GeneralInformation.objects.filter(type='terms-of-use').first()
         if termsOfUse is None:
             raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
         return termsOfUse.description
 
     @staticmethod
     def privacyPolicy():
-        privacyPolicy: models.GeneralInformation = models.GeneralInformation.objects.filter(type='privacy-policy').first()
+        privacyPolicy = models.GeneralInformation.objects.filter(type='privacy-policy').first()
         if privacyPolicy is None:
             raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
         return privacyPolicy.description
@@ -446,25 +604,446 @@ class GeneralInformationService:
         if not serializer.is_valid():
             raise faults.ServiceFault('Invalid entry!', error_code=error_codes.INVALID_ENTRY)
         serializer.save()
-        return {"success":True}
+        return {"success": True}
 
 
 class SearchService:
     @staticmethod
-    def searchWithLetters(data, token):
+    def searchWithLetters(data, token, pageNumber=1, pageSize=None):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
             raise faults.ServiceFault("Invalid token authentication!",
                                       error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
-        simpleUser: models.SimpleUser = user.simpleUser
+        simpleUser = user.simpleuser
 
-        models.RecentSearch.objects.create(searchText=data['letters'], simpleUser=simpleUser)
+        models.RecentSearch.objects.create(searchText=data['letters'], simpleUserId=simpleUser)
 
-        stores = models.Store.objects.filter(storeType=data['storeType'], name__icontains=data['letters'])
-
-        query = models.Store.objects.filter(storeType=request_data['storeType'], dayschedule__yearlyDate__date=request_data['currentDate'],
-                                            specialdayschedule__yearlyDate__date=request_data['currentDate']). \
-            prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
+        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date=datetime.datetime.now()) |
+                                            Q(specialdayschedule__yearlyDate__date=datetime.datetime.now()),
+                                            storeType=data['storeType'], name__icontains=data['letters']). \
+            prefetch_related('dayschedule_set__yearlyDate', "specialdayschedule_set__yearlyDate",
+                             'dayschedule_set__music_set__musicType',
                              'specialdayschedule_set__music_set__musicType',
                              'dayschedule_set__floorPlanId__seat_set__seatsinfodetails_set', 'address__province',
-                             'address__postalCode__cityId')
+                             'address__postalCode__cityId', 'reviewsDetail').distinct()
+
+        if pageSize is not None:
+            query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
+
+        data = []
+        for q in query:
+            isOpen = q.storeOpen
+            ds = q.dayschedule_set.first()
+            if ds.isSpecial or ds is None:
+                ds = q.specialdayschedule_set.first()
+            minimumReservationPrice = ds.price
+            minimumReservationPersons = ds.people
+            if q.floorPlanEnabled:
+                seats = ds.floorPlanId.seat_set.all()
+                for seat in seats:
+                    for detail in seat.seatsInfoDetails.all():
+                        if int(detail.people) < minimumReservationPersons:
+                            minimumReservationPersons = int(detail.people)
+                        if minimumReservationPrice > int(detail.minPrice):
+                            minimumReservationPrice = int(detail.minPrice)
+
+            d = {
+                'id': q.id,
+                'name': q.name,
+                'city': q.address.province.name,
+                'stars': q.reviewsDetail.averageStars if isOpen else None,
+                'starsCount': q.reviewsDetail.starsCount if isOpen else None,
+                'hasParties': ds.hasEvent if isOpen else None,
+                'hasDeals': ds.hasDeals if isOpen else None,
+                'attachmentId': serializers.ImageSerializer(q.attachment).data,
+                'minimumReservationPrice': minimumReservationPrice if isOpen else None,
+                'minimumReservationPersons': minimumReservationPersons if isOpen else None,
+                'storeType': q.storeType,
+                'isOpen': isOpen
+            }
+            data.append(d)
+
+        return data
+
+
+class StoreProfileService:
+    @staticmethod
+    def retrieveStoreReviews(data, pageNumber, pageSize):
+        sortOrder = data["sortOrder"]
+
+        query = models.Review.objects.filter(storeId__id=data["id"]) \
+            .prefetch_related('reservation__storeId__address', 'storeId__address__province',
+                              'storeId__address__postalCode', "storeId__city", "simpleUserId")
+
+        if sortOrder == 'ASC':
+            query = query.order_by("averageStars")
+        elif sortOrder == 'DESC':
+            query = query.order_by("-averageStars")
+
+        if pageSize is not None:
+            query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
+
+        data = []
+
+        for q in query:
+            d = {
+                "review": {
+                    "header": {
+                        "storeId": q.storeId.id,
+                        "averageStars": q.averageStars,
+                        "comment": q.comment,
+                        "createDate": q.createDate,
+                        "reservationId": q.reservation.id,
+                        "firstName": q.simpleUserId.firstname
+                    },
+                    "detail": [
+                        {
+                            "stars": q.entertainment,
+                            "type": 1
+                        },
+                        {
+                            "stars": q.place,
+                            "type": 3
+                        },
+                        {
+                            "stars": q.service,
+                            "type": 2
+                        },
+                        {
+                            "stars": q.quality,
+                            "type": 4
+                        }
+                    ]
+                }
+            }
+            data.append(d)
+
+        return data
+
+    @staticmethod
+    def setFavourite(token, data):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        models.Favourite.objects.create(createDate=datetime.datetime.now(), storeId_id=data["id"],
+                                        simpleUserId=simpleUser)
+
+    @staticmethod
+    def getFavourite(token, storeId):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        favourite = models.Favourite.objects.filter(storeId_id=storeId, simpleUserId=simpleUser).first()
+
+        if favourite is None:
+            return False
+
+        return True
+
+    @staticmethod
+    def deleteFavourite(token, storeId):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        models.Favourite.objects.filter(storeId_id=storeId, simpleUserId=simpleUser).delete()
+
+    @staticmethod
+    def alreadyReservation(token, storeId):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        reservation = models.Reservation.objects.filter(simpleUserId=simpleUser, storeId_id=storeId).first()
+
+        if reservation is None:
+            return False
+
+        return True
+
+    @staticmethod
+    def menuTourImages(storeId=1, show="menu"):
+        images = models.MenuTourImage.objects.all()
+        # if show == "menu":
+        #     pass
+        # elif show == "tour":
+        #     pass
+        return serializers.ImageSerializer(images, many=True).data
+
+class StoreStepDealsService:
+    @staticmethod
+    def retrieveStoreDealsSchedule(data):
+        query = models.DaySchedule.objects.filter(yearlyDate__date=data["date"]) \
+            .prefetch_related('storeId', 'daytime_set', 'deals', 'event', 'music_set__musicType',
+                              'barSeatsPlanId__barseatsinfo_set').first()
+
+        if query is None:
+            return None
+        if query.isSpecial:
+            query = models.SpecialDaySchedule.objects.filter(yearlyDate__date=data["date"]) \
+                .prefetch_related('storeId', 'daytime_set', 'deals', 'event', 'music_set__musicType',
+                                  'barSeatsPlan__barseatsinfo_set').first()
+
+        data = {
+            "day": data["date"],
+            "dayTimes": serializers.DealDayTimeSerializer(query.daytime_set.all(), many=True).data,
+            "deals": [{"id": d.id,
+                       "maxPeople": d.maxPeople,
+                       "price": d.price,
+                       "description": d.description,
+                       "beverageNum": d.beverageDealsItem.beverageNumber} if query.storeId.storeType != 2 and d.beverageDealsItem is not None else
+                      {"maxPeople": d.maxPeople,
+                       "price": d.price,
+                       "description": d.description} for d in query.deals.all()],
+            "event": {
+                "eventImg": query.event.eventImg.id if query.event is not None else None,
+                "eventName": query.event.eventName if query.event is not None else None
+            },
+            "hasEvent": query.hasEvent,
+            "isOpen": query.storeId.storeOpen,
+            "maxPeople": query.storeId.maxPeople,
+            "musics": [{"id": m.id, "name": m.musicType.name} for m in query.music_set.all()],
+            "person": query.people,
+            "price": query.price
+        }
+
+        return data
+
+
+class ReservationService:
+    @staticmethod
+    def retrieveReservations(token, pageNumber=None, pageSize=None, reservationId=None, cancelled=False):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        if reservationId is None:
+            query = models.Reservation.objects.filter(simpleUserId=simpleUser, cancelled=cancelled).prefetch_related(
+                'dayScheduleId__deals', 'storeId__address__province',
+                'storeId__address__postalCode', 'storeId__city', "reservationpointsoffer",
+                "reservationseatsinfo_set__seat__seatsInfoId",
+                "reservationseatsinfo_set__seatInfoDetails",
+                "reservationsbarseatsinfo_set__barSeatsInfo__barseatsinfodetail_set")
+        else:
+            query = models.Reservation.objects.filter(simpleUserId=simpleUser, cancelled=cancelled,
+                                                      id=reservationId).prefetch_related(
+                'dayScheduleId__deals', 'storeId__address__province',
+                'storeId__address__postalCode', 'storeId__city', "reservationpointsoffer",
+                "reservationseatsinfo_set__seat__seatsInfoId",
+                "reservationseatsinfo_set__seatInfoDetails",
+                "reservationsbarseatsinfo_set__barSeatsInfo__barseatsinfodetail_set")
+
+        if pageSize is not None:
+            query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
+
+        data = []
+        for q in query:
+            d = {
+                "id": q.id,
+                "reservationNumber": q.reservationNumber,
+                "storeType": q.storeId.storeType,
+                "storeName": q.storeId.name,
+                "address": {
+                    "address": q.storeId.address.address,
+                    "city": q.storeId.city.name,
+                    "postalCode": q.storeId.address.postalCode.code,
+                    "coordinates": {
+                        "lat": q.storeId.address.latitude,
+                        "lon": q.storeId.address.longitude
+                    }
+                },
+                "storeId": q.storeId.id,
+                "storeAttachmentId": q.storeId.attachment.id,
+                "storeBannerId": q.storeId.banner.id,
+                "fullname": q.fullname,
+                "phone": q.phone,
+                "couponcode": q.couponCode,
+                "pointsburned": q.pointsburned,
+                "discount": q.discount,
+                "wishDate": q.wishDate,
+                "bottles": q.bottles,
+                "price": q.price,
+                "people": q.people,
+                "comment": q.comment,
+                "dealId": q.dealId,
+                "dealDescription": q.dealDescription,
+                "cancelled": q.cancelled,
+                "pointswon": q.pointswon,
+                "reservationPointsOffer": serializers.ReservationPointsOfferSerializer(q.reservationpointsoffer).data,
+                "reservationSeatsInfo": {
+                    "studentPass": False,
+                    "selectedSeatsInfo": [
+                        {
+                            "id": rsi.seat.seatsInfoId.seatId,
+                            "infoId": rsi.seatInfoDetails.infoId,
+                            "people": rsi.seatInfoDetails.people,
+                            "minPeople": rsi.seatInfoDetails.minPeople,
+                            "maxPeople": rsi.seatInfoDetails.maxPeople,
+                            "minPrice": rsi.seatInfoDetails.minPrice
+                        } for rsi in q.reservationseatsinfo_set.all()
+                    ]
+                } if q.reservationseatsinfo_set.all() is not None else None,
+                "reservationBarSeatsInfo": {
+                    "selectedBarSeatsInfo": [
+                        {
+                            "id": rbsi.id,
+                            "name": rbsi.barSeatsInfo.name,
+                            "barSeatsInfoDetails": [
+                                {
+                                    "infoId": detail.infoId,
+                                    "people": detail.people,
+                                    "minPeople": detail.minPeople,
+                                    "maxPeople": detail.maxPeople,
+                                    "minPrice": detail.minPrice,
+                                    "seatName": detail.seatName
+                                } for detail in rbsi.barSeatsInfo.barseatsinfodetail_set.all()
+                            ]
+                        } for rbsi in q.reservationsbarseatsinfo_set.all()
+                    ]
+                } if q.reservationsbarseatsinfo_set.all() is not None else None
+            }
+            data.append(d)
+
+        if reservationId is not None:
+            return data[0] if len(data) > 0 else None
+        return data
+
+    @staticmethod
+    def cancelReservation(reservationId):
+        reservation = models.Reservation.objects.filter(id=reservationId).first()
+        reservation.cancelled = True
+        reservation.save()
+
+    @staticmethod
+    def retrieveExistingReview(token, reservationId):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        if reservationId is not None:
+            query = models.Review.objects.filter(simpleUserId=simpleUser) \
+                .prefetch_related('reservation__storeId__address', 'storeId__address__province',
+                                  'storeId__address__postalCode', "storeId__city")
+        else:
+            query = models.Review.objects.filter(simpleUserId=simpleUser) \
+                .prefetch_related('reservation__storeId__address', 'storeId__address__province',
+                                  'storeId__address__postalCode', "storeId__city")
+
+        data = []
+
+        for q in query:
+            d = {
+                "review": {
+                    "header": {
+                        "storeId": q.storeId.id,
+                        "averageStars": q.averageStars,
+                        "comment": q.comment,
+                        "createDate": q.createDate,
+                        "reservationId": q.reservation.id,
+                        "firstName": simpleUser.firstname
+                    },
+                    "detail": [
+                        {
+                            "stars": q.entertainment,
+                            "type": 1
+                        },
+                        {
+                            "stars": q.place,
+                            "type": 3
+                        },
+                        {
+                            "stars": q.service,
+                            "type": 2
+                        },
+                        {
+                            "stars": q.quality,
+                            "type": 4
+                        }
+                    ],
+                }
+            }
+            data.append(d)
+
+        if reservationId is not None:
+            return data[0] if len(data) > 0 else None
+        return data
+
+    @staticmethod
+    def storeUserReview(token, data):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        details = data["detail"]
+        header = data["header"]
+        entertainment = None,
+        service = None
+        place = None
+        quality = None
+
+        for detail in details:
+            if detail["type"] == 1:
+                entertainment = detail["stars"]
+            elif detail["type"] == 2:
+                service = detail["stars"]
+            elif detail["type"] == 3:
+                place = detail["stars"]
+            elif detail["type"] == 4:
+                quality = detail["stars"]
+
+        averageStars = (entertainment + service + place + quality) / 4
+
+        models.Review.objects.create(comment=header["comment"], createDate=datetime.datetime.now(),
+                                     averageStars=averageStars, entertainment=entertainment,
+                                     service=service, place=place, quality=quality, storeId_id=header["storeId"],
+                                     simpleUserId=simpleUser, reservation_id=header["reservationId"])
+
+        store = models.Store.objects.filter(id=header["storeId"]).prefetch_related("reviewsDetail", "review_set").first()
+
+        entertainment = 0,
+        service = 0
+        place = 0
+        quality = 0
+
+        store.reviewsDetail.starsCount += 1
+        for review in store.review_set.all():
+            entertainment += review.entertainment
+            service += review.service
+            place += review.place
+            quality += review.quality
+
+        entertainment /= store.reviewsDetail.starsCount
+        service /= store.reviewsDetail.starsCount
+        place /= store.reviewsDetail.starsCount
+        quality /= store.reviewsDetail.starsCount
+        averageStars = (entertainment + place + service + quality) / 4
+
+        store.reviewsDetail.entertainment = entertainment
+        store.reviewsDetail.service = service
+        store.reviewsDetail.place = place
+        store.reviewsDetail.quality = quality
+        store.reviewsDetail.averageStars = averageStars
+        store.reviewsDetail.save()
+
+    @staticmethod
+    def retrieveReviewDetailTypes():
+        reviewDetails = models.ReviewDetailsType.objects.all()
+        serializer = serializers.ReviewDetailsSerializer(reviewDetails, many=True)
+
+        return serializer.data

@@ -15,8 +15,8 @@ class Store(models.Model):
         (6, 'clubBars'),
         (7, 'liveStagesBars'),
     )
-    name = models.CharField(max_length=120, db_column="name", null=True)
-    storeType = models.IntegerField(choices=storeTypes, db_column="storeType")
+    name = models.CharField(max_length=120, db_column="name", null=True, blank=True)
+    storeType = models.IntegerField(choices=storeTypes, db_column="storeType", null=True, blank=True)
     attachment = models.OneToOneField("Image", db_column="attachment", null=True, blank=True, on_delete=models.SET_NULL, related_name="attachment")
     banner = models.OneToOneField("Image", db_column="banner", null=True, blank=True, on_delete=models.SET_NULL, related_name="banner")
     participationPoints = models.BooleanField(default=False, db_column="participationPoints")
@@ -25,8 +25,8 @@ class Store(models.Model):
     peopleEnabled = models.BooleanField(default=False, db_column="peopleEnabled")
     storeOpen = models.BooleanField(default=False, db_column="storeOpen")
     online = models.BooleanField(default=False, db_column="online")
-    address = models.OneToOneField("Address", on_delete=models.CASCADE, db_column="address")
-    info = models.OneToOneField("Info", on_delete=models.CASCADE, db_column="info")
+    address = models.OneToOneField("Address", on_delete=models.CASCADE, db_column="address", null=True, blank=True)
+    info = models.OneToOneField("Info", on_delete=models.CASCADE, db_column="info", null=True, blank=True)
     city = models.ForeignKey("City", db_column="city", on_delete=models.SET_NULL, null=True, blank=True)
     reviewsDetail = models.OneToOneField("ReviewsAverage", on_delete=models.CASCADE, db_column="reviewsDetail", null=True, blank=True)
 
@@ -38,12 +38,12 @@ class Store(models.Model):
 
 
 class ReviewsAverage(models.Model):
-    entertainment = models.DecimalField(max_digits=2, decimal_places=1, db_column="entertainment")
-    service = models.DecimalField(max_digits=2, decimal_places=1, db_column="service")
-    place = models.DecimalField(max_digits=2, decimal_places=1, db_column="place")
-    quality = models.DecimalField(max_digits=2, decimal_places=1, db_column="quality")
-    averageStars = models.DecimalField(max_digits=2, decimal_places=1, db_column="averageStars")
-    starsCount = models.IntegerField(default=0, db_column="starsCount")
+    entertainment = models.DecimalField(max_digits=2, decimal_places=1, db_column="entertainment", null=True, blank=True)
+    service = models.DecimalField(max_digits=2, decimal_places=1, db_column="service", null=True, blank=True)
+    place = models.DecimalField(max_digits=2, decimal_places=1, db_column="place", null=True, blank=True)
+    quality = models.DecimalField(max_digits=2, decimal_places=1, db_column="quality", null=True, blank=True)
+    averageStars = models.DecimalField(max_digits=2, decimal_places=1, db_column="averageStars", null=True, blank=True)
+    starsCount = models.IntegerField(default=0, db_column="starsCount", null=True, blank=True)
 
     class Meta:
         db_table = "ReviewsAverage"
@@ -53,11 +53,11 @@ class ReviewsAverage(models.Model):
 
 
 class Address(models.Model):
-    address = models.CharField(max_length=128, db_column="address")
-    province = models.ForeignKey('Province', null=True, on_delete=models.SET_NULL, db_column="province")
-    postalCode = models.ForeignKey('Postcode', db_column="postalCode", null=True, on_delete=models.SET_NULL)
-    latitude = models.DecimalField(max_digits=128, decimal_places=64, db_column="latitude")
-    longitude = models.DecimalField(max_digits=128, decimal_places=64, db_column="longitude")
+    address = models.CharField(max_length=128, db_column="address", null=True, blank=True)
+    province = models.ForeignKey('Province', null=True, blank=True, on_delete=models.SET_NULL, db_column="province")
+    postalCode = models.ForeignKey('Postcode', db_column="postalCode", null=True, blank=True, on_delete=models.SET_NULL)
+    latitude = models.DecimalField(max_digits=128, decimal_places=64, db_column="latitude", null=True, blank=True)
+    longitude = models.DecimalField(max_digits=128, decimal_places=64, db_column="longitude", null=True, blank=True)
 
     class Meta:
         db_table = "Address"
@@ -67,7 +67,7 @@ class Address(models.Model):
 
 
 class Province(models.Model):
-    name = models.CharField(max_length=256, db_column="name")
+    name = models.CharField(max_length=256, db_column="name", null=True, blank=True)
 
     class Meta:
         db_table = "Province"
@@ -77,9 +77,9 @@ class Province(models.Model):
 
 
 class Postcode(models.Model):
-    code = models.CharField(max_length=16, db_column="code")
-    province = models.OneToOneField(Province, on_delete=models.CASCADE, db_column="province")
-    cityId = models.ForeignKey('City', db_column="cityId", on_delete=models.CASCADE)
+    code = models.CharField(max_length=16, db_column="code", null=True, blank=True)
+    province = models.OneToOneField(Province, on_delete=models.CASCADE, db_column="province", null=True, blank=True)
+    cityId = models.ForeignKey('City', db_column="cityId", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "Postcode"
@@ -89,8 +89,8 @@ class Postcode(models.Model):
 
 
 class City(models.Model):
-    name = models.CharField(max_length=256, db_column="name")
-    countryCode = models.CharField(max_length=2, db_column="countryCode", null=True)
+    name = models.CharField(max_length=256, db_column="name", null=True, blank=True)
+    countryCode = models.CharField(max_length=2, db_column="countryCode", null=True, blank=True)
 
     class Meta:
         db_table = "City"
@@ -100,8 +100,8 @@ class City(models.Model):
 
 
 class Info(models.Model):
-    about = models.TextField(db_column="about")
-    terms = models.TextField(db_column="terms")
+    about = models.TextField(db_column="about", null=True, blank=True)
+    terms = models.TextField(db_column="terms", null=True, blank=True)
     facebook = models.TextField(db_column="facebook", null=True, blank=True)
     instagram = models.TextField(db_column="instagram", null=True, blank=True)
     phone = models.TextField(db_column="phone", null=True, blank=True)
@@ -111,17 +111,17 @@ class Info(models.Model):
 
 
 class Review(models.Model):
-    comment = models.TextField(db_column="comment")
-    createDate = models.DateField(db_column="createDate")
-    averageStars = models.DecimalField(max_digits=2, decimal_places=1, db_column="averageStars")
-    entertainment = models.DecimalField(max_digits=2, decimal_places=1, db_column="entertainment")
-    service = models.DecimalField(max_digits=2, decimal_places=1, db_column="service")
-    place = models.DecimalField(max_digits=2, decimal_places=1, db_column="place")
-    quality = models.DecimalField(max_digits=2, decimal_places=1, db_column="quality")
-    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId")
+    comment = models.TextField(db_column="comment", null=True, blank=True)
+    createDate = models.DateField(db_column="createDate", null=True, blank=True)
+    averageStars = models.DecimalField(max_digits=2, decimal_places=1, db_column="averageStars", null=True, blank=True)
+    entertainment = models.DecimalField(max_digits=2, decimal_places=1, db_column="entertainment", null=True, blank=True)
+    service = models.DecimalField(max_digits=2, decimal_places=1, db_column="service", null=True, blank=True)
+    place = models.DecimalField(max_digits=2, decimal_places=1, db_column="place", null=True, blank=True)
+    quality = models.DecimalField(max_digits=2, decimal_places=1, db_column="quality", null=True, blank=True)
+    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=True, blank=True)
     # If a simple user deletes his account we must keep track of the review and say something like "deleted account"
     # Similar things must happen to all related fields where user participates
-    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True)
+    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True, blank=True)
     reservation = models.OneToOneField("Reservation", db_column="reservation", null=True, blank=True, on_delete=models.DO_NOTHING)
 
     class Meta:
@@ -132,25 +132,25 @@ class Review(models.Model):
 
 
 class Reservation(models.Model):
-    reservationNumber = models.IntegerField(unique=True, db_column="Reservations")
-    dealId = models.IntegerField(default=0, db_column="dealId")
-    dealDescription = models.TextField(db_column="dealDescription")
+    reservationNumber = models.IntegerField(unique=True, db_column="Reservations", null=True, blank=True)
+    dealId = models.IntegerField(default=0, db_column="dealId", null=True, blank=True)
+    dealDescription = models.TextField(db_column="dealDescription", null=True, blank=True)
     cancelled = models.BooleanField(default=False, db_column="cancelled")
     confirmed = models.BooleanField(default=False, db_column="confirmed")
     notReal = models.BooleanField(db_column="notReal", default=False)
     comment = models.TextField(db_column="comment", null=True, blank=True)
-    couponCode = models.CharField(max_length=1024, db_column="couponCode")
-    discount = models.CharField(max_length=8, default="0", db_column="discount")
-    fullname = models.CharField(max_length=128, db_column="fullname")
-    people = models.IntegerField(default=0, db_column="people")
-    phone = models.CharField(max_length=64, db_column="phone")
-    pointsburned = models.IntegerField(db_column="pointsburned")
-    price = models.DecimalField(default=0, decimal_places=2, max_digits=6)
-    bottles = models.IntegerField(default=0, db_column="bottles")
-    wishDate = models.DateField(db_column="wishDate")
-    pointswon = models.IntegerField(db_column="pointswon")
+    couponCode = models.CharField(max_length=1024, db_column="couponCode", null=True, blank=True)
+    discount = models.CharField(max_length=8, default="0", db_column="discount", null=True, blank=True)
+    fullname = models.CharField(max_length=128, db_column="fullname", null=True, blank=True)
+    people = models.IntegerField(default=0, db_column="people", null=True, blank=True)
+    phone = models.CharField(max_length=64, db_column="phone", null=True, blank=True)
+    pointsburned = models.IntegerField(db_column="pointsburned", null=True, blank=True)
+    price = models.DecimalField(default=0, decimal_places=2, max_digits=6, null=True, blank=True)
+    bottles = models.IntegerField(default=0, db_column="bottles", null=True, blank=True)
+    wishDate = models.DateField(db_column="wishDate", null=True, blank=True)
+    pointswon = models.IntegerField(db_column="pointswon", null=True, blank=True)
     storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=False, blank=False)
-    simpleUserId = models.OneToOneField('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True)
+    simpleUserId = models.OneToOneField('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True, blank=True)
     dayScheduleId = models.ForeignKey("DaySchedule", db_column="dayScheduleId", null=True, blank=True,
                                       on_delete=models.SET_NULL)
     specialDayScheduleId = models.ForeignKey("SpecialDaySchedule", db_column="specialDayScheduleId",
@@ -163,17 +163,30 @@ class Reservation(models.Model):
         return f"{str(self.reservationNumber)} ({self.storeId.name})"
 
 
+class ReservationPointsOffer(models.Model):
+    text = models.CharField(max_length=256, db_column="text")
+    value = models.IntegerField(db_column="value")
+    storeId = models.ForeignKey(Store, db_column="storeId", null=True, blank=True, on_delete=models.CASCADE)
+    reservation = models.OneToOneField(Reservation, db_column="reservation", null=True, blank=True, on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "ReservationPointsOffer"
+
+    def __str__(self):
+        return self.text
+
+
 class ManualReservation(models.Model):
-    firstname = models.CharField(max_length=256, db_column="firstname")
-    lastname = models.CharField(max_length=256, db_column="lastname")
-    wishDate = models.DateField(db_column="wishDate")
-    email = models.CharField(max_length=128, db_column="email")
-    phone = models.CharField(max_length=64, db_column="phone")
-    comment = models.TextField(db_column="comment")
-    noShow = models.IntegerField(db_column="noShow")
+    firstname = models.CharField(max_length=256, db_column="firstname", null=True, blank=True)
+    lastname = models.CharField(max_length=256, db_column="lastname", null=True, blank=True)
+    wishDate = models.DateField(db_column="wishDate", null=True, blank=True)
+    email = models.CharField(max_length=128, db_column="email", null=True, blank=True)
+    phone = models.CharField(max_length=64, db_column="phone", null=True, blank=True)
+    comment = models.TextField(db_column="comment", null=True, blank=True)
+    noShow = models.IntegerField(db_column="noShow", null=True, blank=True)
     cancelled = models.BooleanField(default=False, db_column="cancelled")
-    people = models.IntegerField(db_column="people")
-    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId")
+    people = models.IntegerField(db_column="people", null=True, blank=True)
+    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=True, blank=True)
 
     class Meta:
         db_table = "ManualReservation"
@@ -181,7 +194,7 @@ class ManualReservation(models.Model):
 
 class MenuTourImage(models.Model):
     image = models.OneToOneField("Image", db_column="image", null=True, blank=True, on_delete=models.SET_NULL)
-    store = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="store")
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="store", null=True, blank=True)
 
     class Meta:
         db_table = "MenuTourImage"
@@ -191,23 +204,20 @@ class MenuTourImage(models.Model):
 
 
 class FloorPlan(models.Model):
-    plan = models.TextField(db_column="plan")
-    seatsNumber = models.IntegerField(db_column="seatsNumber")
-    maxSeats = models.IntegerField(db_column="maxSeats")
+    plan = models.TextField(db_column="plan", null=True, blank=True)
+    seatsNumber = models.IntegerField(db_column="seatsNumber", null=True, blank=True)
+    maxSeats = models.IntegerField(db_column="maxSeats", null=True, blank=True)
 
     class Meta:
         db_table = "FloorPlan"
 
     def __str__(self):
-        daySchedule = self.dayschedule_set.first()
-        if daySchedule is None:
-            f"Floor plan of {self.specialdayschedule.storeId.name} store for special day at {str(self.specialdayschedule.yearlyDate.date)}"
-        return f"Floor plan of {daySchedule.storeId.name} store for general schedule"
+        return self.plan
 
 
 class Seat(models.Model):
-    floorPlanId = models.ForeignKey(FloorPlan, on_delete=models.CASCADE, db_column="floorPlanId")
-    seatsInfoId = models.ForeignKey('SeatsInfo', on_delete=models.CASCADE, db_column="seatsInfoId")
+    floorPlanId = models.ForeignKey(FloorPlan, on_delete=models.CASCADE, db_column="floorPlanId", null=True, blank=True)
+    seatsInfoId = models.ForeignKey('SeatsInfo', on_delete=models.CASCADE, db_column="seatsInfoId", null=True, blank=True)
 
     class Meta:
         db_table = "Seat"
@@ -244,7 +254,7 @@ class SeatsInfoDetail(models.Model):
 class ReservationSeatsInfo(models.Model):
     seat = models.OneToOneField(Seat, on_delete=models.CASCADE, db_column="seat")
     seatInfoDetails = models.OneToOneField(SeatsInfoDetail, on_delete=models.CASCADE, db_column="seatInfoDetails", null=True, blank=True)
-    reservationId = models.ForeignKey(Reservation, on_delete=models.CASCADE, db_column="reservationId")
+    reservationId = models.ForeignKey(Reservation, on_delete=models.CASCADE, db_column="reservationId", null=True, blank=True)
 
     class Meta:
         db_table = "ReservationSeatsInfo"
@@ -280,7 +290,7 @@ class BarSeatsPlan(models.Model):
 class BarSeatsInfo(models.Model):
     name = models.CharField(max_length=128, db_column="name")
     numberOfVariantsSeats = models.IntegerField(db_column="numberOfVariantsSeats")
-    barSeatsPlanId = models.ForeignKey(BarSeatsPlan, on_delete=models.CASCADE, db_column="barSeatsPlanId")
+    barSeatsPlanId = models.ForeignKey(BarSeatsPlan, on_delete=models.CASCADE, db_column="barSeatsPlanId", null=True, blank=True)
 
     class Meta:
         db_table = "BarSeatsInfo"
@@ -309,7 +319,7 @@ class BarSeatsInfoDetail(models.Model):
     seatName = models.CharField(max_length=64, choices=seatNameChoices, db_column="seatName")
     availableNumber = models.IntegerField(db_column="availableNumber")
     isAvailable = models.BooleanField(default=False, db_column="isAvailable")
-    barSeatsInfoId = models.ForeignKey(BarSeatsInfo, on_delete=models.CASCADE, db_column="barSeatsInfoId")
+    barSeatsInfoId = models.ForeignKey(BarSeatsInfo, on_delete=models.CASCADE, db_column="barSeatsInfoId", null=True, blank=True)
 
     class Meta:
         db_table = "BarSeatsInfoDetail"
@@ -319,7 +329,7 @@ class BarSeatsInfoDetail(models.Model):
 
 
 class ReservationsBarSeatsInfo(models.Model):
-    reservationId = models.ForeignKey(Reservation, on_delete=models.CASCADE, db_column="reservationId")
+    reservationId = models.ForeignKey(Reservation, on_delete=models.CASCADE, db_column="reservationId", null=True, blank=True)
     barSeatsInfo = models.ForeignKey(BarSeatsInfo, db_column="barSeatsInfo", null=True, blank=True, on_delete=models.CASCADE)
     barSeatsInfoDetail = models.ManyToManyField(BarSeatsInfoDetail, db_column="barSeatsInfoDetail")
 
@@ -359,12 +369,12 @@ class DaySchedule(models.Model):
     availableNumberOfPeople = models.IntegerField(db_column="availableNumberOfPeople")
     workingHoursFrom = models.CharField(max_length=128, db_column="workingHoursFrom")
     workingHoursTo = models.CharField(max_length=128, db_column="workingHoursTo")
-    event = models.OneToOneField('Event', on_delete=models.DO_NOTHING, null=True, blank=True)
-    deals = models.ManyToManyField("Deal", db_column="deals")
-    storeId = models.ForeignKey(Store, db_column="storeId", on_delete=models.CASCADE)
+    event = models.ForeignKey('Event', on_delete=models.DO_NOTHING, null=True, blank=True)
+    deals = models.ManyToManyField("Deal", db_column="deals", null=True, blank=True)
+    storeId = models.ForeignKey(Store, db_column="storeId", on_delete=models.CASCADE, null=True, blank=True)
     isSpecial = models.BooleanField(default=False, db_column="isSpecial")
     floorPlanId = models.ForeignKey("FloorPlan", db_column="floorPlanId", on_delete=models.CASCADE, null=True, blank=True)
-    barSeatsPlanId = models.ForeignKey("BarSeatsPlan", db_column="barSeatsPlanId", on_delete=models.CASCADE)
+    barSeatsPlanId = models.ForeignKey("BarSeatsPlan", db_column="barSeatsPlanId", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "DaySchedule"
@@ -380,13 +390,14 @@ class SpecialDaySchedule(models.Model):
     people = models.IntegerField(db_column="people")
     price = models.DecimalField(max_digits=8, decimal_places=2, db_column="price")
     availableNumberOfPeople = models.IntegerField(db_column="availableNumberOfPeople")
-    workingHours = models.CharField(max_length=128, db_column="workingHours")
+    workingHoursFrom = models.CharField(max_length=128, db_column="workingHoursFrom", null=True, blank=True)
+    workingHoursTo = models.CharField(max_length=128, db_column="workingHoursTo", null=True, blank=True)
     event = models.OneToOneField('Event', on_delete=models.DO_NOTHING, null=True, blank=True)
-    deals = models.ManyToManyField("Deal", db_column="deals")
-    storeId = models.ForeignKey(Store, db_column="storeId", on_delete=models.CASCADE)
+    deals = models.ManyToManyField("Deal", db_column="deals", null=True, blank=True)
+    storeId = models.ForeignKey(Store, db_column="storeId", on_delete=models.CASCADE, null=True, blank=True)
     isSpecial = models.BooleanField(default=False, db_column="isSpecial")
     floorPlan = models.OneToOneField("FloorPlan", db_column="floorPlan", on_delete=models.CASCADE, null=True, blank=True)
-    barSeatsPlan = models.OneToOneField("BarSeatsPlan", db_column="barSeatsPlan", on_delete=models.CASCADE)
+    barSeatsPlan = models.OneToOneField("BarSeatsPlan", db_column="barSeatsPlan", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "SpecialDaySchedule"
@@ -401,7 +412,7 @@ class DayTime(models.Model):
     minutes = models.CharField(max_length=16, db_column="minutes")
     discount = models.CharField(max_length=64, db_column="discount", null=True, blank=True)
     dayScheduleId = models.ForeignKey(DaySchedule, db_column="dayScheduleId", null=True, blank=True, on_delete=models.CASCADE)
-    specialDayScheduleId = models.ForeignKey(SpecialDaySchedule, db_column="specialDayScheduleId", null=True, blank=True,on_delete=models.CASCADE)
+    specialDayScheduleId = models.ForeignKey(SpecialDaySchedule, db_column="specialDayScheduleId", null=True, blank=True, on_delete=models.CASCADE)
 
     class Meta:
         db_table = "DayTime"
@@ -415,6 +426,7 @@ class Deal(models.Model):
     maxPeople = models.IntegerField(db_column="maxPeople", null=True, blank=True)
     price = models.DecimalField(max_digits=7, decimal_places=2, db_column="price")
     description = models.TextField(db_column="description")
+    beverageDealsItem = models.OneToOneField("BeverageDealsItem", db_column="beverageDealsItem", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "Deal"
@@ -424,7 +436,7 @@ class Deal(models.Model):
         if schedule is None:
             schedule = self.specialdayschedule_set.first()
 
-        return f"Deal #{self.dealId} for store {schedule.storeId.name}"
+        return f"Deal #{self.dealId}"
 
 
 class BeverageDealsItem(models.Model):
@@ -432,7 +444,6 @@ class BeverageDealsItem(models.Model):
     beverageNumber = models.IntegerField(db_column="beverageNumber", null=True, blank=True)
     treatType = models.IntegerField(db_column="treatType", null=True, blank=True)
     treatNumber = models.IntegerField(db_column="treatNumber", null=True, blank=True)
-    dealId = models.ForeignKey(Deal, db_column="dealId", on_delete=models.CASCADE)
 
     class Meta:
         db_table = "BeverageDealsItem"
@@ -444,7 +455,7 @@ class BeverageDealsItem(models.Model):
 class MenuDealsItem(models.Model):
     label = models.CharField(max_length=128, db_column="label", null=True, blank=True)
     value = models.IntegerField(db_column="value", null=True, blank=True)
-    dealId = models.ForeignKey(Deal, db_column="dealId", on_delete=models.CASCADE)
+    dealId = models.ForeignKey(Deal, db_column="dealId", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "MenuDealsItem"
@@ -464,9 +475,9 @@ class MusicType(models.Model):
 
 
 class Music(models.Model):
-    musicType = models.ForeignKey(MusicType, on_delete=models.CASCADE)
-    dayScheduleId = models.ForeignKey(DaySchedule, on_delete=models.CASCADE, db_column="dayScheduleId", null=True)
-    specialDayScheduleId = models.ForeignKey(SpecialDaySchedule, on_delete=models.CASCADE, db_column="specialDayScheduleId", null=True)
+    musicType = models.ForeignKey(MusicType, on_delete=models.CASCADE, null=True, blank=True)
+    dayScheduleId = models.ForeignKey(DaySchedule, on_delete=models.CASCADE, db_column="dayScheduleId", null=True, blank=True)
+    specialDayScheduleId = models.ForeignKey(SpecialDaySchedule, on_delete=models.CASCADE, db_column="specialDayScheduleId", null=True, blank=True)
 
     class Meta:
         db_table = "Music"
@@ -509,7 +520,7 @@ class Notification(models.Model):
 class RecentSearch(models.Model):
     searchText = models.CharField(max_length=256, db_column="searchText")
     createDate = models.DateField(db_column="createDate", auto_now_add=True)
-    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.CASCADE, db_column="simpleUserId")
+    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.CASCADE, db_column="simpleUserId", null=True, blank=True)
 
     class Meta:
         db_table = "RecentSearch"
@@ -577,7 +588,7 @@ class PointsConfiguration(models.Model):
 class PointsOffer(models.Model):
     text = models.TextField(db_column="text")
     value = models.IntegerField(db_column="value")
-    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId")
+    storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=True, blank=True)
 
     class Meta:
         db_table = "PointsOffer"
@@ -607,8 +618,8 @@ class ReviewDetailsType(models.Model):
 
 class Favourite(models.Model):
     createDate = models.DateField(db_column="createDate")
-    storeId = models.ForeignKey(Store, on_delete=models.DO_NOTHING, db_column="storeId")
-    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True)
+    storeId = models.ForeignKey(Store, on_delete=models.DO_NOTHING, db_column="storeId", null=True, blank=True)
+    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True, blank=True)
 
     class Meta:
         db_table = "Favourite"
@@ -763,7 +774,7 @@ class Affiliate(models.Model):
     lastname = models.CharField(max_length=128, db_column="lastname")
     createDate = models.DateField(db_column="createDate")
     timesUsed = models.IntegerField(default=0, db_column="timesUsed")
-    simpleUserId = models.ForeignKey(SimpleUser, on_delete=models.CASCADE, db_column="simpleUserId")
+    simpleUserId = models.ForeignKey(SimpleUser, on_delete=models.CASCADE, db_column="simpleUserId", null=True, blank=True)
 
     class Meta:
         db_table = "Affiliate"
@@ -787,8 +798,8 @@ class PromoCode(models.Model):
 class UserPromoCode(models.Model):
     timesUsed = models.IntegerField(default=0, db_column="timesUsed")
     createDate = models.DateField(db_column="createDate")
-    promoCodeId = models.ForeignKey(PromoCode, db_column="promoCodeId", on_delete=models.CASCADE)
-    simpleUserId = models.ForeignKey(SimpleUser, on_delete=models.CASCADE, db_column="simpleUserId")
+    promoCodeId = models.ForeignKey(PromoCode, db_column="promoCodeId", on_delete=models.CASCADE, null=True, blank=True)
+    simpleUserId = models.ForeignKey(SimpleUser, on_delete=models.CASCADE, db_column="simpleUserId", null=True, blank=True)
 
     class Meta:
         db_table = "UserPromoCode"
@@ -820,7 +831,7 @@ class Subscription(models.Model):
     active = models.BooleanField(default=True, db_column="active")
     startDate = models.DateField(db_column="startDate")
     endDate = models.DateField(db_column="endDate")
-    storeUsedId = models.ForeignKey(StoreUser, db_column="storeUserId", on_delete=models.CASCADE)
+    storeUsedId = models.ForeignKey(StoreUser, db_column="storeUserId", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "Subscription"
@@ -860,7 +871,7 @@ class MenuGroup(models.Model):
 class MenuGroupItem(models.Model):
     label = models.CharField(max_length=128)
     value = models.CharField(max_length=256)
-    menuGroupId = models.ForeignKey(MenuGroup, db_column="menuGroupId", on_delete=models.CASCADE)
+    menuGroupId = models.ForeignKey(MenuGroup, db_column="menuGroupId", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
         db_table = "MenuGroupItem"
