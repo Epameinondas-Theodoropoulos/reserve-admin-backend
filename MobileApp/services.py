@@ -780,6 +780,10 @@ class StoreProfileService:
         #     pass
         return serializers.ImageSerializer(images, many=True).data
 
+    @staticmethod
+    def retrieveStore(storeID):
+
+
 class StoreStepDealsService:
     @staticmethod
     def retrieveStoreDealsSchedule(data):

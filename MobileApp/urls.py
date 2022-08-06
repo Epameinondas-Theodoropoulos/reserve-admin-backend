@@ -2,7 +2,6 @@ from django.urls import path, re_path
 from requests import request
 from . import views
 
-
 urlpatterns = [
     re_path(r'^Listing/storeListing$', views.storeListing),
     path("auth/register", views.register),
@@ -53,4 +52,6 @@ urlpatterns = [
     # re_path(r'^storeProfile/menuTourImages/(?:show=(?P<show>\d+)/)?$', views.menuTourImages),
     re_path(r'^storeProfile/menuTourImages$', views.menuTourImages),
     path("listing/recentReservations", views.retrieveRecentReservations),
+    path("storeProfile/store", views.retrieveStore),
 ]
+

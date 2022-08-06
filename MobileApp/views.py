@@ -1,4 +1,3 @@
-from django.http import response
 from rest_framework.decorators import api_view
 from . import services
 from rest_framework.response import Response
@@ -542,5 +541,17 @@ def retrieveRecentReservations(request):
         return Response(result, status=status.HTTP_200_OK)
     except faults.ServiceFault as serviceFault:
         if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['GET'])
+def retrieveStore(request):
+    storeId = int(request.GET['id']) if 'id' in request.GET else 1
+    try:
+        result = services.StoreProfileService.retrieveStore(storeId)
+        return Response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.errostoreId = int(request.GET['id']) if 'id' in request.GET else 1r_code is None:
             return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
