@@ -546,12 +546,46 @@ def retrieveRecentReservations(request):
 
 
 @api_view(['GET'])
-def retrieveStore(request):
-    storeId = int(request.GET['id']) if 'id' in request.GET else 1
+def retrieveStore(request, storeId):
+    dateFrom = str(request.GET['dateFrom']) if 'dateFrom' in request.GET else None
+    dateTo = str(request.GET['dateTo']) if 'dateTo' in request.GET else None
     try:
-        result = services.StoreProfileService.retrieveStore(storeId)
+        result = services.StoreProfileService.retrieveStore(storeId, dateFrom, dateTo)
         return Response(result, status=status.HTTP_200_OK)
     except faults.ServiceFault as serviceFault:
-        if serviceFault.errostoreId = int(request.GET['id']) if 'id' in request.GET else 1r_code is None:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['GET'])
+def retrieveStorePlanInfo(request):
+    try:
+        result = services.StoreProfileService.retrieveStorePlanInfo(request.data)
+        return Response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['GET'])
+def retrieveBarSeatsInfo(request):
+    try:
+        result = services.StoreProfileService.retrieveBarSeatsInfo(request.data)
+        return Response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['GET'])
+def retrievePointsOffers(request, storeId):
+    try:
+        result = services.StoreProfileService.retrievePointsOffers(storeId)
+        return Response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
             return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)

@@ -281,10 +281,7 @@ class BarSeatsPlan(models.Model):
         db_table = "BarSeatsPlan"
 
     def __str__(self):
-        daySchedule = self.dayschedule_set.first()
-        if daySchedule is None:
-            f"Bar seats plan of {self.specialdayschedule.storeId.name} store for special day at {str(self.specialdayschedule.yearlyDate.date)}"
-        return f"Bar seats plan of {daySchedule.storeId.name} store for general schedule"
+        return str(self.maxSeats) + " - " + str(self.numberOfGroupSeats)
 
 
 class BarSeatsInfo(models.Model):

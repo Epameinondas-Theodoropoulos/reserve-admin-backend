@@ -781,7 +781,155 @@ class StoreProfileService:
         return serializers.ImageSerializer(images, many=True).data
 
     @staticmethod
-    def retrieveStore(storeID):
+    def retrieveStore(storeId, dateFrom, dateTo):
+        date_list = [datetime.datetime.today() - datetime.timedelta(days=x) for x in range(7)]
+
+        if dateFrom is not None:
+            start = datetime.datetime.strptime(dateFrom, "%Y-%m-%d")
+            end = datetime.datetime.strptime(dateTo, "%Y-%m-%d")
+            date_list = [start + datetime.timedelta(days=x) for x in range(0, (end - start).days)]
+
+        store: models.Store = models.Store.objects.filter(id=storeId).first()
+
+        data = {
+            "id": store.id,
+            "storeType": store.storeType,
+            "name": store.name,
+            "attachmentId": store.attachment.id,
+            "bannerId": store.banner.id,
+            "stars": store.reviewsDetail.averageStars,
+            "starsCount": store.reviewsDetail.starsCount,
+            "storeOpen": store.storeOpen,
+            "maxPeople": store.maxPeople,
+            "peopleEnabled": store.peopleEnabled,
+            "floorPlanEnabled": store.floorPlanEnabled,
+            "floorPlan":  None,
+            "info": {
+                "about": store.info.about,
+                "terms": store.info.terms,
+                "phone": store.info.phone,  # should be list
+                "facebook": store.info.facebook,
+                "instagram": store.info.instagram
+            },
+            "participationPoints": store.participationPoints,
+            "reviewsDetail": [
+                {
+                    "stars": store.reviewsDetail.entertainment,
+                    "type": 1
+                },
+                {
+                    "stars": store.reviewsDetail.service,
+                    "type": 2
+                },
+                {
+                    "stars": store.reviewsDetail.place,
+                    "type": 3
+                },
+                {
+                    "stars": store.reviewsDetail.quality,
+                    "type": 4
+                },
+            ],
+            "address": {
+                "address": store.address.address,
+                "city": store.city.name,
+                "postalCode": store.address.postalCode.code,
+                "coordinates": {
+                    "lat": store.address.latitude,
+                    "lon": store.address.longitude
+                },
+                "weeklySchedule": [
+                    {
+                        "workingHours": schedule.workingHoursFrom + " - " + schedule.workingHoursTo,
+                        "day": schedule.yearlyDate.date,
+                        "isOpen": True,  # check
+                        "hasEvent": schedule.hasEvent,
+                        "deals": [
+                            {
+                                "id": deal.id,
+                                "maxPeople": deal.maxPeople,
+                                "price": deal.price,
+                                "description": deal.description
+                            } for deal in schedule.deals.all()
+                        ],  # check
+                        "event": {
+                            "eventName": schedule.event.eventName,
+                            "eventText": schedule.event.eventText,
+                            "eventImg": schedule.event.eventImg.objectUrl,  # what finally?
+                        } if schedule.event is not None else None,
+                        "musics": [
+                            {
+                                "id": music.id,
+                                "name": music.musicType.name
+                            } for music in schedule.music_set.prefetch_related("musicType").all()
+                        ],
+                        "people": schedule.people,
+                        "price": schedule.price,
+                        "dayTimes": [
+                            {
+                                "hours": dayTime.hours,
+                                "minutes": dayTime.minutes
+                            } for dayTime in schedule.daytime_set.all()
+                        ]
+                    } for schedule in store.dayschedule_set.filter(yearlyDate__date__in=date_list).distinct()  # check special day schedule also
+                ]
+            }
+        }
+        return data
+
+    @staticmethod
+    def retrieveStorePlanInfo(data):
+        schedule = models.DaySchedule.objects.filter(yearlyDate__date=data["date"], storeId=data["storeId"]).first()
+        floorPlan: models.FloorPlan = schedule.floorPlanId
+        reservationSeatsInfo = models.ReservationSeatsInfo.objects \
+            .filter(reservationId__storeId=data["storeId"], reservationId__dayScheduleId__yearlyDate__date=data["date"])\
+            .prefetch_related("reservationId", "reservationId__simpleUserId__user").distinct()
+        if schedule.isSpecial:
+            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"], storeId=data["storeId"]).first()
+            floorPlan = schedule.floorPlan
+            reservationSeatsInfo = models.ReservationSeatsInfo.objects \
+                .filter(reservationId__storeId=data["storeId"],
+                        reservationId__specialDayScheduleId__yearlyDate__date=data["date"])
+
+        return {
+            "reservedSeatsInfo": [
+                {
+                    "id": seat.seatsInfoId.seatId,
+                    "isAvailable": False if reservationSeatsInfo.filter(seat=seat).first() else True,
+                    "image": reservationSeatsInfo.filter(seat=seat).first().reservationId.simpleUserId.user.image
+                    if reservationSeatsInfo.filter(seat=seat).first() else None,
+                    "userId": reservationSeatsInfo.filter(seat=seat).first().reservationId.simpleUserId.user.id
+                    if reservationSeatsInfo.filter(seat=seat).first() else None,
+                } for seat in floorPlan.seat_set.prefetch_related("seatsInfoId").all()
+            ]
+        }
+
+    @staticmethod
+    def retrieveBarSeatsInfo(data):
+        schedule = models.DaySchedule.objects.filter(yearlyDate__date=data["date"], storeId=data["storeId"]).first()
+        barSeatsPlan: models.BarSeatsPlan = schedule.barSeatsPlanId
+        if schedule.isSpecial:
+            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"], storeId=data["storeId"]).first()
+            barSeatsPlan = schedule.barSeatsPlan
+
+        return {
+            "reservedSeatsInfo": [
+                {
+                    "id": barSeatsInfoDetail.infoId,
+                    "isAvailable": barSeatsInfoDetail.isAvailable,
+                } for barSeatsInfo in barSeatsPlan.barseatsinfo_set.prefetch_related('barseatsinfodetail_set').all()
+                for barSeatsInfoDetail in barSeatsInfo.barseatsinfodetail_set.all()
+            ]
+        }
+
+    @staticmethod
+    def retrievePointsOffers(storeId):
+        return [
+            {
+                "text": pointOffer.text,
+                "value": pointOffer.value
+            } for pointOffer in models.PointsOffer.objects.filter(storeId=storeId).distinct().all()
+        ]
 
 
 class StoreStepDealsService:

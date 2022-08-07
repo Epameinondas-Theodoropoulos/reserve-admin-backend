@@ -52,6 +52,10 @@ urlpatterns = [
     # re_path(r'^storeProfile/menuTourImages/(?:show=(?P<show>\d+)/)?$', views.menuTourImages),
     re_path(r'^storeProfile/menuTourImages$', views.menuTourImages),
     path("listing/recentReservations", views.retrieveRecentReservations),
-    path("storeProfile/store", views.retrieveStore),
+    path("storeProfile/store/<int:storeId>", views.retrieveStore),
+    re_path(r"^storeStepTwo/store/(?P<storeId>\d+)$", views.retrieveStore),
+    path("storeStepTwo/storePlanInfo", views.retrieveStorePlanInfo),
+    path("storeStepTwo/barSeatsInfo", views.retrieveBarSeatsInfo),
+    path("storeStepThree/pointsOffers/<int:storeId>", views.retrievePointsOffers),
 ]
 
