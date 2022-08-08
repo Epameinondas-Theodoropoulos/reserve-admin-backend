@@ -12,6 +12,10 @@ https://docs.djangoproject.com/en/4.0/ref/settings/
 
 from pathlib import Path
 import os
+import os.path
+import sys
+
+PROJECT_ROOT = os.path.normpath(os.path.dirname(__file__))
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,7 +29,7 @@ SECRET_KEY = 'django-insecure--gl@pi-ft9#!go@kb+vtl&$6^@_6m_3sd+7%^ca65el-#1l$qx
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['reserve-admin-backend.herokuapp.com', '127.0.0.1']
 
 # Application definition
 
@@ -125,7 +129,7 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-STATIC_URL = 'static/'
+# STATIC_URL = 'static/'
 MEDIA_URL = 'assets/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'assets/')
 
@@ -160,3 +164,6 @@ EMAIL_HOST_PASSWORD = "F94$mit2"
 
 SMS_API_KEY = "NGI3YTUxNDYzMTY2NzQ0ZjZkNzE3NzZiNmM3NDQ1NTU="
 SMS_SENDER = "Reserve"
+
+STATIC_ROOT = os.path.join(PROJECT_ROOT, 'static')
+STATIC_URL = '/static/'
