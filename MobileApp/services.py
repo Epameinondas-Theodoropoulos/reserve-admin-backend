@@ -24,10 +24,8 @@ class ListingService:
                                             storeType=request_data['storeType']). \
             prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
                              'specialdayschedule_set__music_set__musicType',
-                             'dayschedule_set__floorPlanId__seat_set__seatsinfodetails_set', 'address__province',
+                             'dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set', 'address__province',
                              'address__postalCode__cityId', "reviewsDetail").distinct()
-
-        models.Store.objects.filter()
 
         q = Q()
 
@@ -62,12 +60,14 @@ class ListingService:
             minimumReservationPersons = ds.people
             if q.floorPlanEnabled:
                 seats = ds.floorPlanId.seat_set.all()
+                minFactor = -1
                 for seat in seats:
-                    for detail in seat.seatsInfoDetails.all():
-                        if int(detail.people) < minimumReservationPersons:
-                            minimumReservationPersons = int(detail.people)
-                        if minimumReservationPrice > int(detail.minPrice):
-                            minimumReservationPrice = int(detail.minPrice)
+                    for detail in seat.seatsinfodetail_set.all():
+                        factor = detail.minPrice / detail.minPeople
+                        if factor < minFactor:
+                            minFactor = factor
+                            minimumReservationPersons = detail.minPeople
+                            minimumReservationPrice = detail.minPrice
 
             d = {
                 'id': q.id,
@@ -77,11 +77,11 @@ class ListingService:
                 'starsCount': q.reviewsDetail.starsCount if isOpen else None,
                 'hasParties': ds.hasEvent if isOpen else None,
                 'hasDeals': ds.hasDeals if isOpen else None,
-                'attachmentId': serializers.ImageSerializer(q.attachmentId).data,
+                'attachmentId': q.attachment.objectUrl,
                 'minimumReservationPrice': minimumReservationPrice if isOpen else None,
                 'minimumReservationPersons': minimumReservationPersons if isOpen else None,
                 'storeType': q.storeType,
-                'isOpen': isOpen
+                'isOpen': isOpen  # TODO storeOpen ?
             }
 
             if sortBy == 3:
@@ -125,13 +125,25 @@ class ListingService:
 class NotificationService:
     @staticmethod
     def retrieveNotifications(token: str):
-        user = models.User.objects.filter(token=token).first()
-        simpleUser = models.SimpleUser.objects.filter(user=user).first()
+        user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            return None
-        serializer = serializers.NotificationSerializer(simpleUser.notifications.order_by("-createDate")[:25],
-                                                        many=True)
-        return serializer.data
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        favouriteStores = models.Store.objects.filter(favourite__simpleUserId=simpleUser).distinct()
+
+        notifications = models.Notification.objects.filter(Q(type="GENERAL") | Q(type="STORE", storeId__in=favouriteStores)).distinct().order_by('-id')[:25]
+
+        return serializers.NotificationSerializer(notifications, many=True).data
+
+    @staticmethod
+    def deleteNotification(token, notificationId):
+        models.Notification.objects.filter(id=notificationId).delete()
+
+        return {
+            "success": True
+        }
 
 
 class UserService:
@@ -366,12 +378,14 @@ class ProfileService:
             minimumReservationPersons = ds.people
             if q.floorPlanEnabled:
                 seats = ds.floorPlanId.seat_set.all()
+                minFactor = -1
                 for seat in seats:
-                    for detail in seat.seatsInfoDetails.all():
-                        if int(detail.people) < minimumReservationPersons:
-                            minimumReservationPersons = int(detail.people)
-                        if minimumReservationPrice > int(detail.minPrice):
-                            minimumReservationPrice = int(detail.minPrice)
+                    for detail in seat.seatsinfodetail_set.all():
+                        factor = detail.minPrice / detail.minPeople
+                        if factor < minFactor:
+                            minFactor = factor
+                            minimumReservationPersons = detail.minPeople
+                            minimumReservationPrice = detail.minPrice
 
             d = {
                 'id': q.id,
@@ -483,36 +497,65 @@ class FeaturedService:
         retrieveFeaturedEventsQuerySet = models.FeaturedEvent.objects.prefetch_related("event", "store").all()
         retrieveFeaturedEventsResponse = []
         for query in retrieveFeaturedEventsQuerySet:
-            query: models.FeaturedEvent
             retrieveFeaturedEventsResponse.append({
                 "id": query.store.id,
                 "storeType": query.store.storeType,
                 "eventName": query.event.eventName,
                 "eventTexts": query.event.eventText,
-                "eventImg": serializers.ImageSerializer(query.event.eventImg).data
+                "eventImg": query.event.eventImg.objectUrl
             })
         return retrieveFeaturedEventsResponse
 
     @staticmethod
     def retrieveFeaturedStores():
-        retrieveFeaturedEventsQuerySet = models.FeaturedStore.objects.prefetch_related("event", "store").all()
-        retrieveFeaturedEventsResponse = []
-        for query in retrieveFeaturedEventsQuerySet:
-            query: models.FeaturedEvent
-            retrieveFeaturedEventsResponse.append({
-                "id": query.store.id,
-                "storeType": query.store.storeType,
-                "eventName": query.event.eventName,
-                "eventTexts": query.event.eventText,
-                "eventImg": serializers.ImageSerializer(query.event.eventImg).data
-            })
-        return retrieveFeaturedEventsResponse
+        query = models.FeaturedStore.objects.filter(store__dayschedule__yearlyDate__date=datetime.datetime.now()) \
+                .prefetch_related('store__dayschedule_set__yearlyDate', 'store__dayschedule_set__music_set__musicType',
+                                 'store__specialdayschedule_set__music_set__musicType',
+                                 'store__dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set', 'store__address__province',
+                                 'store__address__postalCode__cityId', "store__reviewsDetail").distinct()
+
+        data = []
+        for q in query:
+            isOpen = q.store.storeOpen
+            ds = q.store.dayschedule_set.first()
+            if ds.isSpecial or ds is None:
+                ds = q.store.specialdayschedule_set.first()
+            minimumReservationPrice = ds.price
+            minimumReservationPersons = ds.people
+            if q.store.floorPlanEnabled:
+                seats = ds.floorPlanId.seat_set.all()
+                minFactor = -1
+                for seat in seats:
+                    for detail in seat.seatsinfodetail_set.all():
+                        factor = detail.minPrice / detail.minPeople
+                        if factor < minFactor:
+                            minFactor = factor
+                            minimumReservationPersons = detail.minPeople
+                            minimumReservationPrice = detail.minPrice
+
+            d = {
+                'id': q.store.id,
+                'name': q.store.name,
+                'city': q.store.address.province.name,
+                'stars': q.store.reviewsDetail.averageStars if isOpen else None,
+                'starsCount': q.store.reviewsDetail.starsCount if isOpen else None,
+                'hasParties': ds.hasEvent if isOpen else None,
+                'hasDeals': ds.hasDeals if isOpen else None,
+                'attachmentId': q.store.attachment.objectUrl,
+                'minimumReservationPrice': minimumReservationPrice if isOpen else None,
+                'minimumReservationPersons': minimumReservationPersons if isOpen else None,
+                'storeType': q.store.storeType,
+                'isOpen': isOpen
+            }
+            data.append(d)
+
+        return data
 
 
 class CityService:
     @staticmethod
     def retrieveCities(data):
-        currentCity = models.City.objects.filter(postcode__code=data.postalCode, countryCode=data.countryCode).first()
+        currentCity = models.City.objects.filter(postcode__code=data["postalCode"], countryCode=data["countryCode"], postcode__province__name=data["locality"]).first()
         currentCitySerializer = serializers.RetrieveCitiesSerializer(currentCity)
         cities = models.City.objects.all()
         citiesSerializer = serializers.RetrieveCitiesSerializer(cities, many=True)
@@ -639,12 +682,14 @@ class SearchService:
             minimumReservationPersons = ds.people
             if q.floorPlanEnabled:
                 seats = ds.floorPlanId.seat_set.all()
+                minFactor = -1
                 for seat in seats:
-                    for detail in seat.seatsInfoDetails.all():
-                        if int(detail.people) < minimumReservationPersons:
-                            minimumReservationPersons = int(detail.people)
-                        if minimumReservationPrice > int(detail.minPrice):
-                            minimumReservationPrice = int(detail.minPrice)
+                    for detail in seat.seatsinfodetail_set.all():
+                        factor = detail.minPrice / detail.minPeople
+                        if factor < minFactor:
+                            minFactor = factor
+                            minimumReservationPersons = detail.minPeople
+                            minimumReservationPrice = detail.minPrice
 
             d = {
                 'id': q.id,
@@ -1203,7 +1248,6 @@ class ReservationService:
 
         return serializer.data
 
-
     @staticmethod
     def reserveTempSeats(data, token):
         user: models.User = models.User.objects.filter(token=token).first()
@@ -1256,7 +1300,8 @@ class ReservationService:
             for reservationSeat in liveStagesInfo["reservationSeats"]:
                 models.ReservationSeatsInfo.objects \
                     .create(seat=models.Seat.objects.filter(seatsInfoId__seatId=reservationSeat["id"]).first(),
-                            seatInfoDetails=models.SeatsInfoDetail.objects.filter(infoId=reservationSeat["infoId"]).first(),
+                            seatInfoDetails=models.SeatsInfoDetail.objects.filter(
+                                infoId=reservationSeat["infoId"]).first(),
                             reservationId=reservation)
 
         if "barSelectedSeats" in data and data["barSelectedSeats"]:

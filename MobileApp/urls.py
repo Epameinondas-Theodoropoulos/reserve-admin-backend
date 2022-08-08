@@ -1,5 +1,4 @@
 from django.urls import path, re_path
-from requests import request
 from . import views
 
 urlpatterns = [
@@ -15,12 +14,10 @@ urlpatterns = [
     path("profile/changePassword", views.changePassword),
     path("profile/submitProfile", views.submitProfile),
     path("profile/pointsEarned", views.retrievePointsEarned),
-    # re_path("^profile/favouritesStores/$"),
     path('shared/notifications', views.retrieveNotifications),
-    re_path(r'^shared/notifications$', views.deleteNotification),
+    path('shared/notifications/<int:notificationId>', views.deleteNotification),
     path("shared/featuredEvents", views.retrieveFeaturedEvents),
     path("shared/cities", views.retrieveCities),
-    # pending Nodas response
     path("shared/featuredStores", views.retrieveFeaturedStores),
     path("shared/musicCategories", views.retrieveMusicCategories),
     path("user/deleteAccount", views.deleteAccount),
@@ -60,4 +57,3 @@ urlpatterns = [
     path("storeStepThree/reserveTempSeats", views.reserveTempSeats),
     path("confirmation/sendReservation", views.submitReservation),
 ]
-

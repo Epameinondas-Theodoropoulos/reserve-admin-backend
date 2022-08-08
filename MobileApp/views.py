@@ -162,10 +162,17 @@ def retrieveFavouritesStores(request):
 
 
 @api_view(['DELETE'])
-def deleteNotification(request):
+def deleteNotification(request, notificationId):
     if 'Authorization' not in request.headers:
         return Response(status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
+    try:
+        data = services.NotificationService.deleteNotification(token, notificationId)
+        return Response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
 
 @api_view(['GET'])
