@@ -589,3 +589,31 @@ def retrievePointsOffers(request, storeId):
         if serviceFault.error_code is None:
             return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['POST'])
+def reserveTempSeats(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+    try:
+        services.ReservationService.reserveTempSeats(request.data, token)
+        return Response(status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['POST'])
+def submitReservation(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+    try:
+        result = services.ReservationService.submitReservation(request.data, token)
+        return Response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)

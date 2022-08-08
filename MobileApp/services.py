@@ -112,15 +112,14 @@ class ListingService:
         data = []
         for q in query:
             d = {
-              "id": q.id,
-              "name": q.storeId.name,
-              "storeAttachmentId": q.storeId.attachment.id,
-              "storeId": q.storeId.id
+                "id": q.id,
+                "name": q.storeId.name,
+                "storeAttachmentId": q.storeId.attachment.id,
+                "storeId": q.storeId.id
             }
             data.append(d)
 
         return data
-
 
 
 class NotificationService:
@@ -803,7 +802,7 @@ class StoreProfileService:
             "maxPeople": store.maxPeople,
             "peopleEnabled": store.peopleEnabled,
             "floorPlanEnabled": store.floorPlanEnabled,
-            "floorPlan":  None,
+            "floorPlan": None,
             "info": {
                 "about": store.info.about,
                 "terms": store.info.terms,
@@ -871,7 +870,8 @@ class StoreProfileService:
                                 "minutes": dayTime.minutes
                             } for dayTime in schedule.daytime_set.all()
                         ]
-                    } for schedule in store.dayschedule_set.filter(yearlyDate__date__in=date_list).distinct()  # check special day schedule also
+                    } for schedule in store.dayschedule_set.filter(yearlyDate__date__in=date_list).distinct()
+                    # check special day schedule also
                 ]
             }
         }
@@ -882,10 +882,11 @@ class StoreProfileService:
         schedule = models.DaySchedule.objects.filter(yearlyDate__date=data["date"], storeId=data["storeId"]).first()
         floorPlan: models.FloorPlan = schedule.floorPlanId
         reservationSeatsInfo = models.ReservationSeatsInfo.objects \
-            .filter(reservationId__storeId=data["storeId"], reservationId__dayScheduleId__yearlyDate__date=data["date"])\
+            .filter(reservationId__storeId=data["storeId"], reservationId__dayScheduleId__yearlyDate__date=data["date"]) \
             .prefetch_related("reservationId", "reservationId__simpleUserId__user").distinct()
         if schedule.isSpecial:
-            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"], storeId=data["storeId"]).first()
+            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"],
+                                                                storeId=data["storeId"]).first()
             floorPlan = schedule.floorPlan
             reservationSeatsInfo = models.ReservationSeatsInfo.objects \
                 .filter(reservationId__storeId=data["storeId"],
@@ -909,7 +910,8 @@ class StoreProfileService:
         schedule = models.DaySchedule.objects.filter(yearlyDate__date=data["date"], storeId=data["storeId"]).first()
         barSeatsPlan: models.BarSeatsPlan = schedule.barSeatsPlanId
         if schedule.isSpecial:
-            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"], storeId=data["storeId"]).first()
+            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"],
+                                                                storeId=data["storeId"]).first()
             barSeatsPlan = schedule.barSeatsPlan
 
         return {
@@ -1166,7 +1168,8 @@ class ReservationService:
                                      service=service, place=place, quality=quality, storeId_id=header["storeId"],
                                      simpleUserId=simpleUser, reservation_id=header["reservationId"])
 
-        store = models.Store.objects.filter(id=header["storeId"]).prefetch_related("reviewsDetail", "review_set").first()
+        store = models.Store.objects.filter(id=header["storeId"]).prefetch_related("reviewsDetail",
+                                                                                   "review_set").first()
 
         entertainment = 0,
         service = 0
@@ -1199,3 +1202,75 @@ class ReservationService:
         serializer = serializers.ReviewDetailsSerializer(reviewDetails, many=True)
 
         return serializer.data
+
+
+    @staticmethod
+    def reserveTempSeats(data, token):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        if "seats" in data:
+            seats = data["seats"]
+            for seat in seats:
+                models.TempSeatsReservation.objects.create(
+                    storeId=data["storeId"],
+                    wishDate=data["wishDate"],
+                    seatInfoId=seat["id"],
+                    seatInfoDetailsId=seat["infoId"]
+                )
+
+        return True
+
+    @staticmethod
+    def submitReservation(data, token):
+        user: models.User = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+        simpleUser = user.simpleuser
+
+        reservation = models.Reservation.objects \
+            .create(fullname=data["fullname"],
+                    phone=data["phone"],
+                    couponCode=data["couponcode"],
+                    pointsburned=data["pointsburned"],
+                    discount=data["discount"],
+                    storeId_id=data["storeId"],
+                    wishDate=data["wishDate"],
+                    bottles=data["bottles"],
+                    price=data["price"],
+                    people=data["people"],
+                    comment=data["comment"],
+                    dealId=data["dealId"] if "dealId" in data else None,
+                    notReal=data["notReal"],
+                    simpleUserId=simpleUser)
+
+        reservation.reservationNumber = utils.generateReservationCode(data["storeId"], reservation.id, data["fullname"])
+        reservation.save()
+
+        if "liveStagesInfo" in data and data["liveStagesInfo"]:
+            liveStagesInfo = data["liveStagesInfo"]
+            for reservationSeat in liveStagesInfo["reservationSeats"]:
+                models.ReservationSeatsInfo.objects \
+                    .create(seat=models.Seat.objects.filter(seatsInfoId__seatId=reservationSeat["id"]).first(),
+                            seatInfoDetails=models.SeatsInfoDetail.objects.filter(infoId=reservationSeat["infoId"]).first(),
+                            reservationId=reservation)
+
+        if "barSelectedSeats" in data and data["barSelectedSeats"]:
+            barSelectedSeats = data["barSelectedSeats"]
+            for barSelectedSeat in barSelectedSeats:
+                models.ReservationsBarSeatsInfo.objects \
+                    .create(reservationId=reservation,
+                            barSeatsInfo=models.BarSeatsInfo.objects.filter(name=barSelectedSeat["id"])) \
+                    .barSeatsInfoDetail.add(
+                    models.BarSeatsInfoDetail.objects.filter(infoId=barSelectedSeat["infoId"]).first())
+
+        simpleUser.points += - (data["pointsburned"] or 0)  # pointswon?
+
+        simpleUser.save()
+        return {
+            "newPoints": simpleUser.points
+        }

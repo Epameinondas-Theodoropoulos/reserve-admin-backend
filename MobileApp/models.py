@@ -132,7 +132,7 @@ class Review(models.Model):
 
 
 class Reservation(models.Model):
-    reservationNumber = models.IntegerField(unique=True, db_column="Reservations", null=True, blank=True)
+    reservationNumber = models.CharField(max_length=512, unique=True, db_column="Reservations", null=True, blank=True)
     dealId = models.IntegerField(default=0, db_column="dealId", null=True, blank=True)
     dealDescription = models.TextField(db_column="dealDescription", null=True, blank=True)
     cancelled = models.BooleanField(default=False, db_column="cancelled")
@@ -150,7 +150,7 @@ class Reservation(models.Model):
     wishDate = models.DateField(db_column="wishDate", null=True, blank=True)
     pointswon = models.IntegerField(db_column="pointswon", null=True, blank=True)
     storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=False, blank=False)
-    simpleUserId = models.OneToOneField('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True, blank=True)
+    simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True, blank=True)
     dayScheduleId = models.ForeignKey("DaySchedule", db_column="dayScheduleId", null=True, blank=True,
                                       on_delete=models.SET_NULL)
     specialDayScheduleId = models.ForeignKey("SpecialDaySchedule", db_column="specialDayScheduleId",
@@ -221,9 +221,6 @@ class Seat(models.Model):
 
     class Meta:
         db_table = "Seat"
-
-    def __str__(self):
-        return f"{self.seatsInfoId.seatId} seat"
 
 
 class SeatsInfo(models.Model):

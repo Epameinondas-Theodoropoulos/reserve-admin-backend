@@ -3,6 +3,7 @@ import string
 import urllib.request
 import urllib.parse
 from ReserveBackendApi.settings import SMS_API_KEY, SMS_SENDER
+from hashlib import sha256
 
 
 def sendSMS(numbers, message):
@@ -17,3 +18,7 @@ def sendSMS(numbers, message):
 
 def generate_random_code():
     return int(''.join([random.choice(string.digits) for n in range(5)]))
+
+
+def generateReservationCode(storeId, reservationId, fullname):
+    return str(sha256((str(reservationId) + fullname + str(storeId)).encode()).hexdigest())
