@@ -29,7 +29,7 @@ SECRET_KEY = 'django-insecure--gl@pi-ft9#!go@kb+vtl&$6^@_6m_3sd+7%^ca65el-#1l$qx
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['reserve-admin-backend.herokuapp.com', '127.0.0.1']
+ALLOWED_HOSTS = ['reserve-admin-backend.herokuapp.com', '127.0.0.1', 'localhost']
 
 # Application definition
 
@@ -164,6 +164,3 @@ EMAIL_HOST_PASSWORD = "F94$mit2"
 
 SMS_API_KEY = "NGI3YTUxNDYzMTY2NzQ0ZjZkNzE3NzZiNmM3NDQ1NTU="
 SMS_SENDER = "Reserve"
-
-STATIC_ROOT = os.path.join(PROJECT_ROOT, 'static')
-STATIC_URL = '/static/'
