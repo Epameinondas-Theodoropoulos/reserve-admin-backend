@@ -199,14 +199,14 @@ def retrieveMusicCategories(request):
     return Response(data, status=status.HTTP_200_OK)
 
 
-@api_view(['POST'])
+@api_view(['POST', 'GET'])
 def saveNewsLetters(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
     if request.method == "POST":
-        services.NewsLettersService.saveNewsLetters(token, request.data)
-        return Response(status=status.HTTP_200_OK)
+        result = services.NewsLettersService.saveNewsLetters(token, request.data)
+        return Response(result, status=status.HTTP_200_OK)
 
     return Response(services.NewsLettersService.retrieveNewLetters(token), status=status.HTTP_200_OK)
 
@@ -322,6 +322,20 @@ def searchAllStores(request):
 
 
 @api_view(['GET'])
+def retrieveRecentSearch(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+    try:
+        result = services.SearchService.retrieveRecentSearch(token)
+        return Response(result, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+
+
+@api_view(['GET'])
 def retrieveFavouritesStores(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
@@ -338,13 +352,12 @@ def retrieveFavouritesStores(request):
 
 
 @api_view(['GET'])
-def retrieveUserReviewsReservations(request):
+def retrieveUserReviewsReservations(request, reservationId=None):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
     pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
     pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-    reservationId = int(request.GET['reservationId']) if 'reservationId' in request.GET else None
     try:
         result = services.ProfileService.retrieveUserReviewsReservations(token, reservationId, pageNumber, pageSize)
         return Response(result, status=status.HTTP_200_OK)
@@ -411,11 +424,10 @@ def retrieveAllCanceledReservations(request):
 
 
 @api_view(['GET'])
-def retrieveReservation(request):
+def retrieveReservation(request, reservationId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    reservationId = int(request.GET['reservationId']) if 'reservationId' in request.GET else 1
     try:
         result = services.ReservationService.retrieveReservations(token, reservationId=reservationId)
         return Response(result, status=status.HTTP_200_OK)
@@ -426,8 +438,7 @@ def retrieveReservation(request):
 
 
 @api_view(['POST'])
-def cancelReservation(request):
-    reservationId = int(request.GET['reservationId']) if 'reservationId' in request.GET else 1
+def cancelReservation(request, reservationId):
     try:
         services.ReservationService.cancelReservation(reservationId)
         return Response(status=status.HTTP_200_OK)
@@ -438,11 +449,10 @@ def cancelReservation(request):
 
 
 @api_view(['GET'])
-def retrieveExistingReview(request):
+def retrieveExistingReview(request, reservationId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    reservationId = int(request.GET['reservationId']) if 'reservationId' in request.GET else 1
     try:
         result = services.ReservationService.retrieveExistingReview(token, reservationId)
         return Response(result, status=status.HTTP_200_OK)
@@ -458,8 +468,8 @@ def storeUserReview(request):
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
     try:
-        services.ReservationService.storeUserReview(token, request.data)
-        return Response(status=status.HTTP_200_OK)
+        result = services.ReservationService.storeUserReview(token, request.data)
+        return Response(result, status=status.HTTP_200_OK)
     except faults.ServiceFault as serviceFault:
         if serviceFault.error_code is None:
             return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -478,11 +488,10 @@ def retrieveReviewDetailTypes(request):
 
 
 @api_view(['POST', 'DELETE'])
-def setFavourite(request):
+def setFavourite(request, storeId=None):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    storeId = int(request.GET['id']) if 'id' in request.GET else 1
     try:
         if request.method == 'POST':
             services.StoreProfileService.setFavourite(token, request.data)
@@ -496,12 +505,10 @@ def setFavourite(request):
 
 
 @api_view(['GET'])
-def getFavourite(request):
+def getFavourite(request, storeId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-
-    storeId = int(request.GET['id']) if 'id' in request.GET else 1
     try:
         result = services.StoreProfileService.getFavourite(token, storeId)
         return Response(result, status=status.HTTP_200_OK)
@@ -512,12 +519,10 @@ def getFavourite(request):
 
 
 @api_view(['GET'])
-def alreadyReservation(request):
+def alreadyReservation(request, storeId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-
-    storeId = int(request.GET['id']) if 'id' in request.GET else 1
     try:
         result = services.StoreProfileService.alreadyReservation(token, storeId)
         return Response(result, status=status.HTTP_200_OK)
@@ -528,7 +533,8 @@ def alreadyReservation(request):
 
 
 @api_view(['GET'])
-def menuTourImages(request, storeId, show):
+def menuTourImages(request, storeId):
+    show = request.GET['show'] if 'show' in request.GET else "menu"
     try:
         result = services.StoreProfileService.menuTourImages(storeId, show)
         return Response(result, status=status.HTTP_200_OK)

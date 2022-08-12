@@ -29,6 +29,7 @@ class Store(models.Model):
     info = models.OneToOneField("Info", on_delete=models.CASCADE, db_column="info", null=True, blank=True)
     city = models.ForeignKey("City", db_column="city", on_delete=models.SET_NULL, null=True, blank=True)
     reviewsDetail = models.OneToOneField("ReviewsAverage", on_delete=models.CASCADE, db_column="reviewsDetail", null=True, blank=True)
+    createDate = models.DateField(auto_now_add=True, null=True, blank=True, db_column="createDate")
 
     class Meta:
         db_table = "Store"
@@ -155,6 +156,8 @@ class Reservation(models.Model):
                                       on_delete=models.SET_NULL)
     specialDayScheduleId = models.ForeignKey("SpecialDaySchedule", db_column="specialDayScheduleId",
                                              on_delete=models.SET_NULL, null=True, blank=True)
+    reservationPointsOffer = models.OneToOneField("ReservationPointsOffer", db_column="reservationPointsOffer",
+                                                  null=True, blank=True, on_delete=models.SET_NULL)
 
     class Meta:
         db_table = "Reservation"
@@ -167,7 +170,6 @@ class ReservationPointsOffer(models.Model):
     text = models.CharField(max_length=256, db_column="text")
     value = models.IntegerField(db_column="value")
     storeId = models.ForeignKey(Store, db_column="storeId", null=True, blank=True, on_delete=models.CASCADE)
-    reservation = models.OneToOneField(Reservation, db_column="reservation", null=True, blank=True, on_delete=models.CASCADE)
 
     class Meta:
         db_table = "ReservationPointsOffer"
@@ -369,6 +371,7 @@ class DaySchedule(models.Model):
     isSpecial = models.BooleanField(default=False, db_column="isSpecial")
     floorPlanId = models.ForeignKey("FloorPlan", db_column="floorPlanId", on_delete=models.CASCADE, null=True, blank=True)
     barSeatsPlanId = models.ForeignKey("BarSeatsPlan", db_column="barSeatsPlanId", on_delete=models.CASCADE, null=True, blank=True)
+    # specialDaySchedule = models.OneToOneField('SpecialDaySchedule', db_column='specialDaySchedule', null=True, blank=True, on_delete=models.CASCADE)
 
     class Meta:
         db_table = "DaySchedule"
@@ -835,6 +838,13 @@ class Subscription(models.Model):
 
 
 class Image(models.Model):
+    imageUsageChoices = (
+        ("PROFILE", "profile"),
+        ("BANNER", "banner"),
+        ("EVENT", "event"),
+        ("MENU", "menu"),
+        ("TOUR", "tour"),
+    )
     objectUrl = models.TextField(db_column="objectUrl")
     lastModified = models.IntegerField(db_column="lastModified")
     lastModifiedDate = models.DateField(db_column="lastModifiedDate")
@@ -842,6 +852,7 @@ class Image(models.Model):
     size = models.IntegerField(db_column="size")
     type = models.CharField(max_length=128)
     webkitRelativePath = models.TextField(db_column="webkitRelativePath")
+    imageUsage = models.CharField(max_length=16, db_column="imageUsage", choices=imageUsageChoices, null=True, blank=True)
 
     class Meta:
         db_table = "Image"
