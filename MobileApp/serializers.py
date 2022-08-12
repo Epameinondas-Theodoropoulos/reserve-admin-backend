@@ -43,9 +43,9 @@ class NotificationSerializer(ModelSerializer):
         fields = '__all__'
 
 
-class PointsConfigurationSerializer(ModelSerializer):
+class PointsOfferSerializer(ModelSerializer):
     class Meta:
-        model = models.PointsConfiguration
+        model = models.PointsOffer
         fields = ["storeId", "text", "value"]
 
 
