@@ -1,4 +1,3 @@
-from errno import errorcode
 from . import models
 from . import serializers
 from . import faults
@@ -1090,7 +1089,7 @@ class StoreProfileService:
         daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct()
         specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct()
 
-
+        return {}
 
 
 class StoreStepDealsService:

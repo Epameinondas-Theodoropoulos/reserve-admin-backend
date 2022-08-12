@@ -429,10 +429,6 @@ class Deal(models.Model):
         db_table = "Deal"
 
     def __str__(self):
-        schedule = self.dayschedule_set.first()
-        if schedule is None:
-            schedule = self.specialdayschedule_set.first()
-
         return f"Deal #{self.dealId}"
 
 
