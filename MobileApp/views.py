@@ -155,12 +155,6 @@ def retrievePointsEarned(request):
         return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_404_NOT_FOUND)
 
 
-@api_view(['GET'])
-def retrieveFavouritesStores(request):
-    pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
-    pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-
-
 @api_view(['DELETE'])
 def deleteNotification(request, notificationId):
     if 'Authorization' not in request.headers:
