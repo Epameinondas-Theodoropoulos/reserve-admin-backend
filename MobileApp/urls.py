@@ -55,6 +55,7 @@ urlpatterns = [
     path("storeStepTwo/storePlanInfo", views.retrieveStorePlanInfo),
     path("storeStepTwo/barSeatsInfo", views.retrieveBarSeatsInfo),
     path("storeStepThree/pointsOffers/<int:storeId>", views.retrievePointsOffers),
+    path("storeStepTwo/peopleAvailability", views.retrievePeopleAvailability),
     path("storeStepThree/reserveTempSeats", views.reserveTempSeats),
     path("confirmation/sendReservation", views.submitReservation),
 ]

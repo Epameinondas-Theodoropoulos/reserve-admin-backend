@@ -1081,6 +1081,17 @@ class StoreProfileService:
             } for pointOffer in models.PointsOffer.objects.filter(storeId=storeId).distinct().all()
         ]
 
+    @staticmethod
+    def retrievePeopleAvailability(data):
+        start = datetime.datetime.strptime(data['dateFrom'], "%Y-%m-%d")
+        end = datetime.datetime.strptime(data['dateTo'], "%Y-%m-%d")
+        date_list = [start + datetime.timedelta(days=x) for x in range(0, (end - start).days)]
+        store = models.Store.objects.filter(id=data["storeId"]).first()
+        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct()
+        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct()
+
+
+
 
 class StoreStepDealsService:
     @staticmethod
