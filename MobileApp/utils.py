@@ -17,7 +17,7 @@ def sendSMS(numbers, message):
 
 
 def generate_random_code():
-    return int(''.join([random.choice(string.digits) for n in range(5)]))
+    return int(''.join([random.choice(string.digits) for _ in range(5)]))
 
 
 def generateReservationCode(storeId, reservationId, fullname):
