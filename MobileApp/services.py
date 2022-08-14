@@ -1086,8 +1086,10 @@ class StoreProfileService:
         end = datetime.datetime.strptime(data['dateTo'], "%Y-%m-%d")
         date_list = [start + datetime.timedelta(days=x) for x in range(0, (end - start).days)]
         store = models.Store.objects.filter(id=data["storeId"]).first()
-        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct()
-        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct()
+        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct() \
+            .prefetch_related('daytime_set')
+        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct() \
+            .prefetch_related('daytime_set')
 
         return {}
 
