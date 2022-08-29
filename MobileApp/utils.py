@@ -4,6 +4,8 @@ import urllib.request
 import urllib.parse
 from ReserveBackendApi.settings import SMS_API_KEY, SMS_SENDER
 from hashlib import sha256
+from django.utils import timezone
+import datetime
 
 
 def sendSMS(numbers, message):
@@ -22,3 +24,12 @@ def generate_random_code():
 
 def generateReservationCode(storeId, reservationId, fullname):
     return str(sha256((str(reservationId) + fullname + str(storeId)).encode()).hexdigest())
+
+
+def serializeTimezone(value):
+    return datetime.datetime.strftime(value, "%a %b %d %Y %X")
+
+
+def deSerializeTimezone(value):
+    value, _ = value.split(" (")
+    return datetime.datetime.strptime(value.split("(")[0], "%a %b %d %Y %X GMT%z")

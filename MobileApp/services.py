@@ -1054,6 +1054,12 @@ class StoreProfileService:
 
     @staticmethod
     def retrieveBarSeatsInfo(data):
+        def isAvailableSeatInfoDetail(schedule: models.DaySchedule, barSeatsInfoDetail: models.BarSeatsInfoDetail):
+            reservations = schedule.reservation_set.filter(reservationsbarseatsinfo__barSeatsInfoDetail=barSeatsInfoDetail).distinct()
+            for reservation in reservations:
+                for reservationsBarSeatsInfo in reservation.reservationsbarseatsinfo_set.all():
+                    pass
+
         schedule = models.DaySchedule.objects.filter(yearlyDate__date=data["date"], storeId=data["storeId"]).first()
         barSeatsPlan: models.BarSeatsPlan = schedule.barSeatsPlanId
         if schedule.isSpecial:
@@ -1064,7 +1070,7 @@ class StoreProfileService:
         return {
             "reservedSeatsInfo": [
                 {
-                    "id": barSeatsInfoDetail.infoId,
+                    "infoId": barSeatsInfoDetail.infoId,
                     "isAvailable": barSeatsInfoDetail.isAvailable,
                 } for barSeatsInfo in barSeatsPlan.barseatsinfo_set.prefetch_related('barseatsinfodetail_set').all()
                 for barSeatsInfoDetail in barSeatsInfo.barseatsinfodetail_set.all()
@@ -1082,16 +1088,41 @@ class StoreProfileService:
 
     @staticmethod
     def retrievePeopleAvailability(data):
-        start = datetime.datetime.strptime(data['dateFrom'], "%Y-%m-%d")
-        end = datetime.datetime.strptime(data['dateTo'], "%Y-%m-%d")
-        date_list = [start + datetime.timedelta(days=x) for x in range(0, (end - start).days)]
-        store = models.Store.objects.filter(id=data["storeId"]).first()
-        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct() \
-            .prefetch_related('daytime_set')
-        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__in=date_list).distinct() \
-            .prefetch_related('daytime_set')
+        def isAvailableDayTime(schedule: models.DaySchedule, reservations, people):
+            totalPeopleReserved = 0
+            for reservation in reservations:
+                totalPeopleReserved += reservation.people
 
-        return {}
+            return schedule.availableNumberOfPeople - totalPeopleReserved > people
+
+        def getAvailableDayTimes(schedule: models.DaySchedule or models.SpecialDaySchedule, people, reservations):
+            dayTimes = []
+
+            for dayTime in schedule.daytime_set.all():
+                if not dayTime.enabled:
+                    continue
+                reservations = reservations.filter(wishDate__hour=dayTime.hours, wishDate__minute=dayTime.minutes).distinct()
+                if isAvailableDayTime(schedule, reservations, people):
+                    dayTimes.append({"hours": dayTime.hours, "minutes": dayTime.minutes, "discount": dayTime.discount or None})
+
+            return dayTimes
+
+        def scheduleSerializer(schedule: models.DaySchedule, people, reservations):
+            dayTimes = getAvailableDayTimes(schedule, people, reservations)
+            return {
+                "availability": True if len(dayTimes) > 0 else False,
+                "date": utils.serializeTimezone(schedule.yearlyDate.date),
+                "dayTimes": dayTimes
+            }
+
+        start = utils.deSerializeTimezone(data['dateFrom']).date()
+        end = utils.deSerializeTimezone(data['dateTo']).date()
+        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__range=(start, end), isSpecial=False, storeId_id=data["storeId"]).distinct() \
+            .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
+        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=(start, end), storeId_id=data["storeId"]).distinct() \
+            .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
+
+        return [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for schedule in daySchedules] + [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for schedule in specialDaySchedules]
 
 
 class StoreStepDealsService:

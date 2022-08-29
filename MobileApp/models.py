@@ -29,7 +29,7 @@ class Store(models.Model):
     info = models.OneToOneField("Info", on_delete=models.CASCADE, db_column="info", null=True, blank=True)
     city = models.ForeignKey("City", db_column="city", on_delete=models.SET_NULL, null=True, blank=True)
     reviewsDetail = models.OneToOneField("ReviewsAverage", on_delete=models.CASCADE, db_column="reviewsDetail", null=True, blank=True)
-    createDate = models.DateField(auto_now_add=True, null=True, blank=True, db_column="createDate")
+    createDate = models.DateTimeField(auto_now_add=True, null=True, blank=True, db_column="createDate")
 
     class Meta:
         db_table = "Store"
@@ -113,7 +113,7 @@ class Info(models.Model):
 
 class Review(models.Model):
     comment = models.TextField(db_column="comment", null=True, blank=True)
-    createDate = models.DateField(db_column="createDate", null=True, blank=True)
+    createDate = models.DateTimeField(db_column="createDate", null=True, blank=True)
     averageStars = models.DecimalField(max_digits=2, decimal_places=1, db_column="averageStars", null=True, blank=True)
     entertainment = models.DecimalField(max_digits=2, decimal_places=1, db_column="entertainment", null=True, blank=True)
     service = models.DecimalField(max_digits=2, decimal_places=1, db_column="service", null=True, blank=True)
@@ -148,7 +148,7 @@ class Reservation(models.Model):
     pointsburned = models.IntegerField(db_column="pointsburned", null=True, blank=True)
     price = models.DecimalField(default=0, decimal_places=2, max_digits=6, null=True, blank=True)
     bottles = models.IntegerField(default=0, db_column="bottles", null=True, blank=True)
-    wishDate = models.DateField(db_column="wishDate", null=True, blank=True)
+    wishDate = models.DateTimeField(db_column="wishDate", null=True, blank=True)
     pointswon = models.IntegerField(db_column="pointswon", null=True, blank=True)
     storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=False, blank=False)
     simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True, blank=True)
@@ -181,7 +181,7 @@ class ReservationPointsOffer(models.Model):
 class ManualReservation(models.Model):
     firstname = models.CharField(max_length=256, db_column="firstname", null=True, blank=True)
     lastname = models.CharField(max_length=256, db_column="lastname", null=True, blank=True)
-    wishDate = models.DateField(db_column="wishDate", null=True, blank=True)
+    wishDate = models.DateTimeField(db_column="wishDate", null=True, blank=True)
     email = models.CharField(max_length=128, db_column="email", null=True, blank=True)
     phone = models.CharField(max_length=64, db_column="phone", null=True, blank=True)
     comment = models.TextField(db_column="comment", null=True, blank=True)
@@ -264,7 +264,7 @@ class ReservationSeatsInfo(models.Model):
 
 class TempSeatsReservation(models.Model):
     storeId = models.IntegerField(db_column="storeId")
-    wishDate = models.DateField(db_column="wishDate")
+    wishDate = models.DateTimeField(db_column="wishDate")
     seatInfoId = models.CharField(max_length=512, db_column="seatInfoId")
     seatInfoDetailsId = models.CharField(max_length=512, db_column="seatInfoDetailsId")
 
@@ -338,7 +338,7 @@ class ReservationsBarSeatsInfo(models.Model):
 
 class TempBarSeatsReservation(models.Model):
     storeId = models.IntegerField(db_column="storeId")
-    wishDate = models.DateField(db_column="wishDate")
+    wishDate = models.DateTimeField(db_column="wishDate")
     barSeatInfoId = models.CharField(max_length=256, db_column="barSeatInfoId")
     barSeatInfoDetailsId = models.CharField(max_length=512, db_column="barSeatInfoDetailsId")
 
@@ -347,7 +347,7 @@ class TempBarSeatsReservation(models.Model):
 
 
 class YearlyDate(models.Model):
-    date = models.DateField(db_column="date")
+    date = models.DateTimeField(db_column="date")
 
     class Meta:
         db_table = "YearlyDate"
@@ -499,8 +499,8 @@ class Notification(models.Model):
     title = models.CharField(max_length=512, db_column="title")
     content = models.TextField(db_column="content")
     type = models.CharField(max_length=16, choices=typeEnum, db_column="type")
-    date = models.DateField(db_column="date")
-    createDate = models.DateField(db_column="createDate")
+    date = models.DateTimeField(db_column="date")
+    createDate = models.DateTimeField(db_column="createDate")
     storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=True, blank=True)
 
     class Meta:
@@ -512,7 +512,7 @@ class Notification(models.Model):
 
 class RecentSearch(models.Model):
     searchText = models.CharField(max_length=256, db_column="searchText")
-    createDate = models.DateField(db_column="createDate", auto_now_add=True)
+    createDate = models.DateTimeField(db_column="createDate", auto_now_add=True)
     simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.CASCADE, db_column="simpleUserId", null=True, blank=True)
 
     class Meta:
@@ -533,7 +533,7 @@ class HomePageImage(models.Model):
 
 
 class FeaturedStore(models.Model):
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateTimeField(db_column="createDate")
     store = models.OneToOneField(Store, db_column="store", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
@@ -544,7 +544,7 @@ class FeaturedStore(models.Model):
 
 
 class FeaturedEvent(models.Model):
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateTimeField(db_column="createDate")
     event = models. OneToOneField(Event, db_column="event", on_delete=models.CASCADE, null=True, blank=True)
     store = models.OneToOneField(Store, db_column="store", on_delete=models.CASCADE, null=True, blank=True)
 
@@ -610,7 +610,7 @@ class ReviewDetailsType(models.Model):
 
 
 class Favourite(models.Model):
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateTimeField(db_column="createDate")
     storeId = models.ForeignKey(Store, on_delete=models.DO_NOTHING, db_column="storeId", null=True, blank=True)
     simpleUserId = models.ForeignKey('SimpleUser', on_delete=models.SET_NULL, db_column="simpleUserId", null=True, blank=True)
 
@@ -662,8 +662,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(_('email address'), unique=True, db_column="email")
     image = models.TextField(db_column="image")
     token = models.CharField(max_length=1024, db_column="token", null=True, blank=True)
-    lastLogin = models.DateField(db_column="lastLogin", default=timezone.now)
-    createDate = models.DateField(db_column="createDate", default=timezone.now)
+    lastLogin = models.DateTimeField(db_column="lastLogin", default=timezone.now)
+    createDate = models.DateTimeField(db_column="createDate", default=timezone.now)
     password = models.CharField(max_length=1024, db_column="password", null=True, blank=True)
     role = models.CharField(choices=roles, db_column="role", max_length=32)
     uuid = models.IntegerField(db_column="uuid", null=True, blank=True)
@@ -751,7 +751,7 @@ class ErrorReport(models.Model):
     email = models.CharField(max_length=256, db_column="email")
     fullname = models.CharField(max_length=256, db_column="fullname")
     description = models.TextField(db_column="description")
-    createDate = models.DateField(db_column="createDate", auto_now_add=True)
+    createDate = models.DateTimeField(db_column="createDate", auto_now_add=True)
 
     class Meta:
         db_table = "ErrorReport"
@@ -765,7 +765,7 @@ class Affiliate(models.Model):
     email = models.CharField(max_length=256, db_column="email")
     firstname = models.CharField(max_length=128, db_column="firstname")
     lastname = models.CharField(max_length=128, db_column="lastname")
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateTimeField(db_column="createDate")
     timesUsed = models.IntegerField(default=0, db_column="timesUsed")
     simpleUserId = models.ForeignKey(SimpleUser, on_delete=models.CASCADE, db_column="simpleUserId", null=True, blank=True)
 
@@ -778,7 +778,7 @@ class Affiliate(models.Model):
 
 class PromoCode(models.Model):
     code = models.CharField(max_length=512, db_column="code")
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateTimeField(db_column="createDate")
     timesCanUsed = models.IntegerField(default=0, db_column="timesCanUsed")
 
     class Meta:
@@ -790,7 +790,7 @@ class PromoCode(models.Model):
 
 class UserPromoCode(models.Model):
     timesUsed = models.IntegerField(default=0, db_column="timesUsed")
-    createDate = models.DateField(db_column="createDate")
+    createDate = models.DateTimeField(db_column="createDate")
     promoCodeId = models.ForeignKey(PromoCode, db_column="promoCodeId", on_delete=models.CASCADE, null=True, blank=True)
     simpleUserId = models.ForeignKey(SimpleUser, on_delete=models.CASCADE, db_column="simpleUserId", null=True, blank=True)
 
@@ -822,8 +822,8 @@ class Subscription(models.Model):
     )
     subscriptionType = models.CharField(max_length=32, choices=subscriptionChoices, db_column="subscriptionType", default="basic")
     active = models.BooleanField(default=True, db_column="active")
-    startDate = models.DateField(db_column="startDate")
-    endDate = models.DateField(db_column="endDate")
+    startDate = models.DateTimeField(db_column="startDate")
+    endDate = models.DateTimeField(db_column="endDate")
     storeUsedId = models.ForeignKey(StoreUser, db_column="storeUserId", on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
@@ -843,7 +843,7 @@ class Image(models.Model):
     )
     objectUrl = models.TextField(db_column="objectUrl")
     lastModified = models.IntegerField(db_column="lastModified")
-    lastModifiedDate = models.DateField(db_column="lastModifiedDate")
+    lastModifiedDate = models.DateTimeField(db_column="lastModifiedDate")
     name = models.CharField(max_length=256)
     size = models.IntegerField(db_column="size")
     type = models.CharField(max_length=128)
