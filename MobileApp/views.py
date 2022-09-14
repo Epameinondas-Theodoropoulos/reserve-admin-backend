@@ -134,6 +134,36 @@ def changePassword(request):
 
 
 @api_view(['POST'])
+def changePhoneSendSms(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+
+    try:
+        data = services.ProfileService.changePhoneSendSms(token, request.data)
+        return Response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)@api_view(['POST'])
+
+
+@api_view(['POST'])
+def confirmationUuidSms(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+
+    try:
+        data = services.ProfileService.confirmationUuidSms(token, request.data)
+        return Response(data, status=status.HTTP_200_OK)
+    except faults.ServiceFault as serviceFault:
+        if serviceFault.error_code is None:
+            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+
+
+@api_view(['POST'])
 def submitProfile(request):
     try:
         data = services.ProfileService.submitProfile(request.data)

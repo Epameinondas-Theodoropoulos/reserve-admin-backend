@@ -1,21 +1,22 @@
 import random
 import string
-import urllib.request
-import urllib.parse
-from ReserveBackendApi.settings import SMS_API_KEY, SMS_SENDER
+# import urllib.request
+# import urllib.parse
+# from ReserveBackendApi.settings import SMS_API_KEY, SMS_SENDER
 from hashlib import sha256
-from django.utils import timezone
+from ReserveBackendApi import settings
 import datetime
+from twilio.rest import Client
 
 
-def sendSMS(numbers, message):
-    data = urllib.parse.urlencode({'apikey': SMS_API_KEY, 'numbers': numbers,
-                                   'message': message, 'sender': SMS_SENDER})
-    data = data.encode('utf-8')
-    request = urllib.request.Request("https://api.txtlocal.com/send/?")
-    f = urllib.request.urlopen(request, data)
-    fr = f.read()
-    return fr
+# def sendSMS(numbers, message):
+#     data = urllib.parse.urlencode({'apikey': SMS_API_KEY, 'numbers': numbers,
+#                                    'message': message, 'sender': SMS_SENDER})
+#     data = data.encode('utf-8')
+#     request = urllib.request.Request("https://api.txtlocal.com/send/?")
+#     f = urllib.request.urlopen(request, data)
+#     fr = f.read()
+#     return fr
 
 
 def generate_random_code():
@@ -33,3 +34,14 @@ def serializeTimezone(value):
 def deSerializeTimezone(value):
     value, _ = value.split(" (")
     return datetime.datetime.strptime(value.split("(")[0], "%a %b %d %Y %X GMT%z")
+
+
+def sendSMSPasswordConfirmation(internationalNumber: str):
+    code = generate_random_code()
+
+    client = Client(settings.ACCOUNT_SID, settings.AUTH_TOKEN)
+    message = f"Reserved:\n Hello! Your phone code confirmation is {code}"
+
+    client.messages.create(body=message, from_='+19362431997', to='+306984882054')
+
+    return code

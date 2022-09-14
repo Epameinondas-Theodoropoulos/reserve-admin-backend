@@ -12,6 +12,8 @@ urlpatterns = [
     path("auth/sendUuidFromEmail", views.sendUuidFromEmail),
     path("auth/confirmPassword", views.confirmPassword),
     path("profile/changePassword", views.changePassword),
+    path("profile/changePhoneSendSms", views.changePhoneSendSms),
+    path("profile/confirmationUuidSms", views.confirmationUuidSms),
     path("profile/submitProfile", views.submitProfile),
     path("profile/pointsEarned", views.retrievePointsEarned),
     path('shared/notifications', views.retrieveNotifications),

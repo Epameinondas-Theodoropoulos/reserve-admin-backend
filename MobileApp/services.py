@@ -1,3 +1,5 @@
+import threading
+
 from . import models
 from . import serializers
 from . import faults
@@ -9,6 +11,7 @@ from rest_framework.authtoken.models import Token
 from django.core.mail import send_mail
 from ReserveBackendApi.settings import EMAIL_HOST_USER
 import datetime
+import schedule
 
 
 class ListingService:
@@ -18,8 +21,13 @@ class ListingService:
         if 'sortBy' in request_data:
             sortBy = request_data['sortBy']
 
-        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date=request_data['currentDate']) |
-                                            Q(specialdayschedule__yearlyDate__date=request_data['currentDate']),
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.strptime(request_data['currentDate'], "%Y-%m-%d"), datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.strptime(request_data['currentDate'], "%Y-%m-%d"), datetime.time.max)
+        )
+
+        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date__range=datetime_range) |
+                                            Q(specialdayschedule__yearlyDate__date=datetime_range),
                                             storeType=request_data['storeType']). \
             prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
                              'specialdayschedule_set__music_set__musicType',
@@ -81,7 +89,7 @@ class ListingService:
                 'minimumReservationPersons': minimumReservationPersons if isOpen else None,
                 'storeType': q.storeType,
                 'isOpen': isOpen,  # TODO storeOpen ?
-                'createDate': q.createDate,
+                'createDate': utils.serializeTimezone(q.createDate),
                 'online': q.online
             }
 
@@ -134,7 +142,8 @@ class NotificationService:
 
         favouriteStores = models.Store.objects.filter(favourite__simpleUserId=simpleUser).distinct()
 
-        notifications = models.Notification.objects.filter(Q(type="GENERAL") | Q(type="STORE", storeId__in=favouriteStores)).distinct().order_by('-id')[:25]
+        notifications = models.Notification.objects.filter(
+            Q(type="GENERAL") | Q(type="STORE", storeId__in=favouriteStores)).distinct().order_by('-id')[:25]
 
         return serializers.NotificationSerializer(notifications, many=True).data
 
@@ -329,6 +338,47 @@ class ProfileService:
         return {"success": True}
 
     @staticmethod
+    def changePhoneSendSms(token, data):
+        def scheduleDeleteSMSCode(u: models.User):
+            u.smsCode = None
+            u.save()
+            return schedule.CancelJob  # run only once
+
+        user = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+
+        smsCode = utils.sendSMSPasswordConfirmation(data["internationalNumber"])
+        user.smsCode = smsCode
+        user.save()
+
+        schedule.every(5).minutes.do(scheduleDeleteSMSCode, user)
+        return {"success": True}
+
+    @staticmethod
+    def confirmationUuidSms(token, data):
+        user = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise faults.ServiceFault("Invalid token authentication!",
+                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+
+        if user.smsCode != data["smsCode"]:
+            raise faults.ServiceFault("Invalid SMS code!", error_code=error_codes.INVALID_SMS_CODE)
+
+        user.smsCode = None
+        if user.phone is not None:
+            user.phone.delete()
+        user.phone = models.Phone.objects.create(dialCode=data["phone"]["dialCode"],
+                                                 internationalNumber=data["phone"]["internationalNumber"],
+                                                 isoCode=data["phone"]["isoCode"],
+                                                 nationalNumber=data["phone"]["nationalNumber"])
+
+        user.save()
+
+        return {"success": True}
+
+    @staticmethod
     def submitProfile(data):
         email = data["email"]
         user = models.User.objects.filter(email=email).first()
@@ -401,7 +451,7 @@ class ProfileService:
                 'minimumReservationPersons': minimumReservationPersons if isOpen else None,
                 'storeType': q.storeType,
                 'isOpen': isOpen,
-                'createDate': q.createDate,
+                'createDate': utils.serializeTimezone(q.createDate),
                 'online': q.online
             }
             data.append(d)
@@ -437,7 +487,7 @@ class ProfileService:
                         "storeId": q.storeId.id,
                         "averageStars": q.averageStars,
                         "comment": q.comment,
-                        "createDate": q.createDate,
+                        "createDate": utils.serializeTimezone(q.createDate),
                         "reservationId": q.reservation.id,
                         "firstName": simpleUser.firstname
                     },
@@ -512,10 +562,11 @@ class FeaturedService:
     @staticmethod
     def retrieveFeaturedStores():
         query = models.FeaturedStore.objects.filter(store__dayschedule__yearlyDate__date=datetime.datetime.now()) \
-                .prefetch_related('store__dayschedule_set__yearlyDate', 'store__dayschedule_set__music_set__musicType',
-                                 'store__specialdayschedule_set__music_set__musicType',
-                                 'store__dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set', 'store__address__province',
-                                 'store__address__postalCode__cityId', "store__reviewsDetail").distinct()
+            .prefetch_related('store__dayschedule_set__yearlyDate', 'store__dayschedule_set__music_set__musicType',
+                              'store__specialdayschedule_set__music_set__musicType',
+                              'store__dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set',
+                              'store__address__province',
+                              'store__address__postalCode__cityId', "store__reviewsDetail").distinct()
 
         data = []
         for q in query:
@@ -549,7 +600,7 @@ class FeaturedService:
                 'minimumReservationPersons': minimumReservationPersons if isOpen else None,
                 'storeType': q.store.storeType,
                 'isOpen': isOpen,
-                'createDate': q.createDate,
+                'createDate': utils.serializeTimezone(q.createDate),
                 'online': q.online
             }
             data.append(d)
@@ -560,7 +611,8 @@ class FeaturedService:
 class CityService:
     @staticmethod
     def retrieveCities(data):
-        currentCity = models.City.objects.filter(postcode__code=data["postalCode"], countryCode=data["countryCode"], postcode__province__name=data["locality"]).first()
+        currentCity = models.City.objects.filter(postcode__code=data["postalCode"], countryCode=data["countryCode"],
+                                                 postcode__province__name=data["locality"]).first()
         currentCitySerializer = serializers.RetrieveCitiesSerializer(currentCity)
         cities = models.City.objects.all()
         citiesSerializer = serializers.RetrieveCitiesSerializer(cities, many=True)
@@ -713,7 +765,7 @@ class SearchService:
                 'minimumReservationPersons': minimumReservationPersons if isOpen else None,
                 'storeType': q.storeType,
                 'isOpen': isOpen,
-                'createDate': q.createDate,
+                'createDate': utils.serializeTimezone(q.createDate),
                 'online': q.online
             }
             data.append(d)
@@ -762,7 +814,7 @@ class StoreProfileService:
                         "storeId": q.storeId.id,
                         "averageStars": q.averageStars,
                         "comment": q.comment,
-                        "createDate": q.createDate,
+                        "createDate": utils.serializeTimezone(q.createDate),
                         "reservationId": q.reservation.id,
                         "firstName": q.simpleUserId.firstname
                     },
@@ -927,99 +979,105 @@ class StoreProfileService:
                     "lon": store.address.longitude
                 },
                 "weeklySchedule": [
-                    {
-                        "workingHours": schedule.workingHoursFrom + " - " + schedule.workingHoursTo,
-                        "day": schedule.yearlyDate.date,
-                        "isOpen": True,  # check
-                        "hasEvent": schedule.hasEvent,
-                        "deals": [
-                            {
-                                "id": deal.id,
-                                "maxPeople": deal.maxPeople,
-                                "price": deal.price,
-                                "description": deal.description
-                            } for deal in schedule.deals.all()
-                        ],  # check
-                        "event": {
-                            "eventName": schedule.event.eventName,
-                            "eventText": schedule.event.eventText,
-                            "eventImg": schedule.event.eventImg.objectUrl,
-                        } if schedule.event is not None else None,
-                        "musics": [
-                            {
-                                "id": music.id,
-                                "name": music.musicType.name
-                            } for music in schedule.music_set.prefetch_related("musicType").all()
-                        ],
-                        "people": schedule.people,
-                        "price": schedule.price,
-                        "dayTimes": [
-                            {
-                                "hours": dayTime.hours,
-                                "minutes": dayTime.minutes
-                            } for dayTime in schedule.daytime_set.all()
-                        ],
-                        "specialFloorPlan": {
-                            "maxSeats": store.specialdayschedule_set.filter(yearlyDate__date=schedule.yearlyDate.date).first().floorPlan.maxSeats
-                        } if schedule.isSpecial else None
-                    } for schedule in store.dayschedule_set.filter(yearlyDate__date__in=date_list, isSpecial=False).distinct()
-                    # check special day schedule also
-                ] + [
-                    {
-                        "workingHours": schedule.workingHoursFrom + " - " + schedule.workingHoursTo,
-                        "day": schedule.yearlyDate.date,
-                        "isOpen": True,  # check
-                        "hasEvent": schedule.hasEvent,
-                        "deals": [
-                            {
-                                "id": deal.id,
-                                "maxPeople": deal.maxPeople,
-                                "price": deal.price,
-                                "description": deal.description
-                            } for deal in schedule.deals.all()
-                        ],  # check
-                        "event": {
-                            "eventName": schedule.event.eventName,
-                            "eventText": schedule.event.eventText,
-                            "eventImg": schedule.event.eventImg.objectUrl,
-                        } if schedule.event is not None else None,
-                        "musics": [
-                            {
-                                "id": music.id,
-                                "name": music.musicType.name
-                            } for music in schedule.music_set.prefetch_related("musicType").all()
-                        ],
-                        "people": schedule.people,
-                        "price": schedule.price,
-                        "dayTimes": [
-                            {
-                                "hours": dayTime.hours,
-                                "minutes": dayTime.minutes
-                            } for dayTime in schedule.daytime_set.all()
-                        ],
-                        "specialFloorPlan": {
-                            "maxSeats": schedule.floorPlan.maxSeats,
-                            "plan": schedule.floorPlan.plan,
-                            "seats": {
-                                "seatsNumber": schedule.floorPlan.seatsNumber,
-                                "seatsInfo": [
-                                    {
-                                        "id": seat.seatsInfoId.seatId,
-                                        "seatInfoDetails": [
-                                            {
-                                                "infoId": seatInfoDetail.infoId,
-                                                "people": seatInfoDetail.people,
-                                                "minPeople": seatInfoDetail.minPeople,
-                                                "maxPeople": seatInfoDetail.maxPeople,
-                                                "minPrice": seatInfoDetail.minPrice
-                                            } for seatInfoDetail in seat.seatsinfodetail_set.all()
-                                        ]
-                                    } for seat in schedule.floorPlan.seat_set.prefetch_related('seatsInfoId', 'seatsinfodetail_set').all()
-                                ]
-                            }
-                        }
-                    } for schedule in store.specialdayschedule_set.prefetch_related('floorPlan').filter(yearlyDate__date__in=date_list).distinct()
-                ]
+                                      {
+                                          "workingHours": schedule.workingHoursFrom + " - " + schedule.workingHoursTo,
+                                          "day": utils.serializeTimezone(schedule.yearlyDate.date),
+                                          "isOpen": True,  # check
+                                          "hasEvent": schedule.hasEvent,
+                                          "deals": [
+                                              {
+                                                  "id": deal.id,
+                                                  "maxPeople": deal.maxPeople,
+                                                  "price": deal.price,
+                                                  "description": deal.description
+                                              } for deal in schedule.deals.all()
+                                          ],  # check
+                                          "event": {
+                                              "eventName": schedule.event.eventName,
+                                              "eventText": schedule.event.eventText,
+                                              "eventImg": schedule.event.eventImg.objectUrl,
+                                          } if schedule.event is not None else None,
+                                          "musics": [
+                                              {
+                                                  "id": music.id,
+                                                  "name": music.musicType.name
+                                              } for music in schedule.music_set.prefetch_related("musicType").all()
+                                          ],
+                                          "people": schedule.people,
+                                          "price": schedule.price,
+                                          "dayTimes": [
+                                              {
+                                                  "hours": dayTime.hours,
+                                                  "minutes": dayTime.minutes
+                                              } for dayTime in schedule.daytime_set.all()
+                                          ],
+                                          "specialFloorPlan": {
+                                              "maxSeats": store.specialdayschedule_set.filter(
+                                                  yearlyDate__date=schedule.yearlyDate.date).first().floorPlan.maxSeats
+                                          } if schedule.isSpecial else None
+                                      } for schedule in store.dayschedule_set.filter(yearlyDate__date__in=date_list,
+                                                                                     isSpecial=False).distinct()
+                                      # check special day schedule also
+                                  ] + [
+                                      {
+                                          "workingHours": schedule.workingHoursFrom + " - " + schedule.workingHoursTo,
+                                          "day": utils.serializeTimezone(schedule.yearlyDate.date),
+                                          "isOpen": True,  # check
+                                          "hasEvent": schedule.hasEvent,
+                                          "deals": [
+                                              {
+                                                  "id": deal.id,
+                                                  "maxPeople": deal.maxPeople,
+                                                  "price": deal.price,
+                                                  "description": deal.description
+                                              } for deal in schedule.deals.all()
+                                          ],  # check
+                                          "event": {
+                                              "eventName": schedule.event.eventName,
+                                              "eventText": schedule.event.eventText,
+                                              "eventImg": schedule.event.eventImg.objectUrl,
+                                          } if schedule.event is not None else None,
+                                          "musics": [
+                                              {
+                                                  "id": music.id,
+                                                  "name": music.musicType.name
+                                              } for music in schedule.music_set.prefetch_related("musicType").all()
+                                          ],
+                                          "people": schedule.people,
+                                          "price": schedule.price,
+                                          "dayTimes": [
+                                              {
+                                                  "hours": dayTime.hours,
+                                                  "minutes": dayTime.minutes
+                                              } for dayTime in schedule.daytime_set.all()
+                                          ],
+                                          "specialFloorPlan": {
+                                              "maxSeats": schedule.floorPlan.maxSeats,
+                                              "plan": schedule.floorPlan.plan,
+                                              "seats": {
+                                                  "seatsNumber": schedule.floorPlan.seatsNumber,
+                                                  "seatsInfo": [
+                                                      {
+                                                          "id": seat.seatsInfoId.seatId,
+                                                          "seatInfoDetails": [
+                                                              {
+                                                                  "infoId": seatInfoDetail.infoId,
+                                                                  "people": seatInfoDetail.people,
+                                                                  "minPeople": seatInfoDetail.minPeople,
+                                                                  "maxPeople": seatInfoDetail.maxPeople,
+                                                                  "minPrice": seatInfoDetail.minPrice
+                                                              } for seatInfoDetail in seat.seatsinfodetail_set.all()
+                                                          ]
+                                                      } for seat in
+                                                      schedule.floorPlan.seat_set.prefetch_related('seatsInfoId',
+                                                                                                   'seatsinfodetail_set').all()
+                                                  ]
+                                              }
+                                          }
+                                      } for schedule in
+                                      store.specialdayschedule_set.prefetch_related('floorPlan').filter(
+                                          yearlyDate__date__in=date_list).distinct()
+                                  ]
             }
         }
         return data
@@ -1055,7 +1113,8 @@ class StoreProfileService:
     @staticmethod
     def retrieveBarSeatsInfo(data):
         def isAvailableSeatInfoDetail(schedule: models.DaySchedule, barSeatsInfoDetail: models.BarSeatsInfoDetail):
-            reservations = schedule.reservation_set.filter(reservationsbarseatsinfo__barSeatsInfoDetail=barSeatsInfoDetail).distinct()
+            reservations = schedule.reservation_set.filter(
+                reservationsbarseatsinfo__barSeatsInfoDetail=barSeatsInfoDetail).distinct()
             for reservation in reservations:
                 for reservationsBarSeatsInfo in reservation.reservationsbarseatsinfo_set.all():
                     pass
@@ -1101,9 +1160,11 @@ class StoreProfileService:
             for dayTime in schedule.daytime_set.all():
                 if not dayTime.enabled:
                     continue
-                reservations = reservations.filter(wishDate__hour=dayTime.hours, wishDate__minute=dayTime.minutes).distinct()
+                reservations = reservations.filter(wishDate__hour=dayTime.hours,
+                                                   wishDate__minute=dayTime.minutes).distinct()
                 if isAvailableDayTime(schedule, reservations, people):
-                    dayTimes.append({"hours": dayTime.hours, "minutes": dayTime.minutes, "discount": dayTime.discount or None})
+                    dayTimes.append(
+                        {"hours": dayTime.hours, "minutes": dayTime.minutes, "discount": dayTime.discount or None})
 
             return dayTimes
 
@@ -1117,12 +1178,16 @@ class StoreProfileService:
 
         start = utils.deSerializeTimezone(data['dateFrom']).date()
         end = utils.deSerializeTimezone(data['dateTo']).date()
-        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__range=(start, end), isSpecial=False, storeId_id=data["storeId"]).distinct() \
+        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__range=(start, end), isSpecial=False,
+                                                         storeId_id=data["storeId"]).distinct() \
             .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
-        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=(start, end), storeId_id=data["storeId"]).distinct() \
+        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=(start, end),
+                                                                       storeId_id=data["storeId"]).distinct() \
             .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
 
-        return [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for schedule in daySchedules] + [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for schedule in specialDaySchedules]
+        return [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for schedule in
+                daySchedules] + [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for
+                                 schedule in specialDaySchedules]
 
 
 class StoreStepDealsService:
