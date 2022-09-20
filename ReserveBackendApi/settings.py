@@ -85,8 +85,12 @@ WSGI_APPLICATION = 'ReserveBackendApi.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'mssql',
+        'NAME': 'reserve-official',
+        'USER': 'adminOfficial',
+        'PASSWORD': 'G8&u295Oh$P@',
+        'HOST': '185.138.42.119',
+        'PORT': '1555',
     }
 }
 

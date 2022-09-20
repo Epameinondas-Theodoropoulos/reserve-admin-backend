@@ -57,8 +57,8 @@ class Address(models.Model):
     address = models.CharField(max_length=128, db_column="address", null=True, blank=True)
     province = models.ForeignKey('Province', null=True, blank=True, on_delete=models.SET_NULL, db_column="province")
     postalCode = models.ForeignKey('Postcode', db_column="postalCode", null=True, blank=True, on_delete=models.SET_NULL)
-    latitude = models.DecimalField(max_digits=128, decimal_places=64, db_column="latitude", null=True, blank=True)
-    longitude = models.DecimalField(max_digits=128, decimal_places=64, db_column="longitude", null=True, blank=True)
+    latitude = models.DecimalField(max_digits=20, decimal_places=10, db_column="latitude", null=True, blank=True)
+    longitude = models.DecimalField(max_digits=20, decimal_places=20, db_column="longitude", null=True, blank=True)
 
     class Meta:
         db_table = "Address"

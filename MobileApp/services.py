@@ -162,13 +162,13 @@ class UserService:
         if models.User.objects.filter(email=data["email"]).first() is not None:
             raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
 
-        user = models.User.objects.create_user(email=data["email"], password=data["password"], role="SIMPLE_USER")
-        user = models.User.objects.filter(id=user.id).prefetch_related("phone").first()
+        user = models.User.objects.create_user(email=data["email"], role="SIMPLE_USER")
+        user.set_password(data["password"])
         token = Token.objects.create(user=user)
         user.token = token.key
         user.save()
         simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
-                                                      points=1000)
+                                                      points=150)
 
         registerUserSerializer = serializers.UserSerializer(user)
         registerSimpleUserSerializer = serializers.SimpleUserSerializer(simpleUser)
@@ -182,14 +182,12 @@ class UserService:
         if models.User.objects.filter(email=data["email"]).first() is not None:
             raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
 
-        user = models.User.objects.create_user(email=data["email"], password=data["password"], role="SIMPLE_USER",
-                                               image=data["image"])
-        user = models.User.objects.filter(id=user.id).prefetch_related("phone").first()
+        user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
         token = Token.objects.create(user=user)
         user.token = token.key
         user.save()
         simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
-                                                      points=1000, isFromSocial=True)
+                                                      points=150, isFromSocial=True)
 
         registerUserSerializer = serializers.UserSerializer(user)
         registerSimpleUserSerializer = serializers.SimpleUserSerializer(simpleUser)
@@ -203,14 +201,12 @@ class UserService:
         if models.User.objects.filter(email=data["email"]).first() is not None:
             raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
 
-        user = models.User.objects.create_user(email=data["email"], password=data["password"], role="SIMPLE_USER",
-                                               image=data["image"])
-        user = models.User.objects.filter(id=user.id).prefetch_related("phone").first()
+        user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
         token = Token.objects.create(user=user)
         user.token = token.key
         user.save()
         simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
-                                                      points=1000, isFromSocial=True,
+                                                      points=150, isFromSocial=True,
                                                       serverAuthCode=data["serverAuthCode"],
                                                       idToken=data["authentication"]["idToken"],
                                                       accessToken=data["authentication"]["accessToken"])
