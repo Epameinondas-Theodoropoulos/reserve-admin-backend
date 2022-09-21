@@ -456,7 +456,6 @@ class ProfileService:
                 'online': q.online
             }
             data.append(d)
-
         return data
 
     @staticmethod
