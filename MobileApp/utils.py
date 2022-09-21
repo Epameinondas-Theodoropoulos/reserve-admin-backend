@@ -1,5 +1,6 @@
 import random
 import string
+import jwt
 # import urllib.request
 # import urllib.parse
 # from ReserveBackendApi.settings import SMS_API_KEY, SMS_SENDER
@@ -45,3 +46,18 @@ def sendSMSPasswordConfirmation(internationalNumber: str):
     client.messages.create(body=message, from_='+19362431997', to='+306984882054')
 
     return code
+
+
+def generate_jwt_token(user):
+    """
+    Generates a JSON Web Token that stores this user's ID and has an expiry
+    date set to 60 days into the future.
+    """
+    dt = datetime.datetime.now() + datetime.timedelta(days=60)
+
+    token = jwt.encode({
+        'id': user.pk,
+        'exp': int(dt.strftime('%S'))
+    }, settings.SECRET_KEY, algorithm='HS256')
+
+    return token

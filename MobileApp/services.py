@@ -1,5 +1,3 @@
-import threading
-
 from . import models
 from . import serializers
 from . import faults
@@ -164,8 +162,8 @@ class UserService:
 
         user = models.User.objects.create_user(email=data["email"], role="SIMPLE_USER")
         user.set_password(data["password"])
-        token = Token.objects.create(user=user)
-        user.token = token.key
+        token = utils.generate_jwt_token(user)
+        user.token = token
         user.save()
         simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
                                                       points=150)
@@ -183,8 +181,8 @@ class UserService:
             raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
 
         user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
-        token = Token.objects.create(user=user)
-        user.token = token.key
+        token = utils.generate_jwt_token(user)
+        user.token = token
         user.save()
         simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
                                                       points=150, isFromSocial=True)
@@ -202,8 +200,8 @@ class UserService:
             raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
 
         user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
-        token = Token.objects.create(user=user)
-        user.token = token.key
+        token = utils.generate_jwt_token(user)
+        user.token = token
         user.save()
         simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
                                                       points=150, isFromSocial=True,

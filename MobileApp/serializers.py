@@ -1,4 +1,5 @@
 from rest_framework.serializers import ModelSerializer
+from rest_framework import serializers
 from . import models
 
 
@@ -10,7 +11,7 @@ class ImageSerializer(ModelSerializer):
 
 class FullNameSerializer(ModelSerializer):
     class Meta:
-        model = models.User
+        model = models.SimpleUser
         fields = ["firstName", "lastName"]
 
 
@@ -27,12 +28,12 @@ class UserSerializer(ModelSerializer):
 
 
 class SimpleUserSerializer(ModelSerializer):
-    fullName = FullNameSerializer(read_only=True)
-    phone = PhoneSerializer(read_only=True)
+    phone = PhoneSerializer(read_only=True, required=False)
+    image = serializers.CharField(max_length=1024, source="user.image")
 
     class Meta:
         model = models.SimpleUser
-        fields = ["points", "fullName", "phone"]
+        fields = ["points", "fullName", "phone", "image"]
 
 
 class NotificationSerializer(ModelSerializer):

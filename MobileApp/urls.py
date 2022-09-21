@@ -5,7 +5,7 @@ urlpatterns = [
     re_path(r'^Listing/storeListing$', views.storeListing),
     path("auth/register", views.register),
     path("auth/facebookRegister", views.facebookRegister),
-    path("auth/googleRegister", views.facebookRegister),
+    path("auth/googleRegister", views.googleRegister),
     path("auth/login", views.login),
     path("auth/autoLogin", views.autoLogin),
     path("auth/sendUuidToEmail", views.sendUuidToEmail),

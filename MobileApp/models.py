@@ -720,6 +720,13 @@ class SimpleUser(models.Model):
     def __str__(self):
         return f"{self.firstname} {self.lastname}"
 
+    @property
+    def fullName(self):
+        return {
+            "firstName": self.firstname,
+            "lastName": self.lastname
+        }
+
 
 class StoreUser(models.Model):
     storeName = models.CharField(max_length=128, db_column="storeName")
