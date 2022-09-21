@@ -536,7 +536,6 @@ class PointsConfigurationService:
     def retrievePointsEarned():
         pointsConfigurations = models.PointsOffer.objects.all()
         serializer = serializers.PointsOfferSerializer(pointsConfigurations, many=True)
-
         return serializer.data
 
 
