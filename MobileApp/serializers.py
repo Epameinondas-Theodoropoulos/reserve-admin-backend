@@ -101,6 +101,12 @@ class ReservationPointsOfferSerializer(ModelSerializer):
         fields = ["text", "value"]
 
 
+class RetrievePointsConfigurationSerializer(ModelSerializer):
+    class Meta:
+        model = models.PointsConfiguration
+        fields = ('text', 'value', 'storeType')
+
+
 class ReviewDetailsSerializer(ModelSerializer):
     class Meta:
         model = models.ReviewDetailsType

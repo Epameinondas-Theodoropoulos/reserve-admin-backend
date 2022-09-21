@@ -27,7 +27,7 @@ class ListingService:
         )
 
         query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date__range=datetime_range) |
-                                            Q(specialdayschedule__yearlyDate__date=datetime_range),
+                                            Q(specialdayschedule__yearlyDate__date__range=datetime_range),
                                             storeType=request_data['storeType']). \
             prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
                              'specialdayschedule_set__music_set__musicType',
@@ -403,8 +403,13 @@ class ProfileService:
                                       error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
-        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date=datetime.datetime.now()) |
-                                            Q(specialdayschedule__yearlyDate__date=datetime.datetime.now()),
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.today(), datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.today(), datetime.time.max)
+        )
+
+        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date__range=datetime_range) |
+                                            Q(specialdayschedule__yearlyDate__date__range=datetime_range),
                                             favourite__simpleUserId=simpleUser). \
             prefetch_related('dayschedule_set__yearlyDate', "specialdayschedule_set__yearlyDate",
                              'dayschedule_set__music_set__musicType',
@@ -534,8 +539,8 @@ class ProfileService:
 class PointsConfigurationService:
     @staticmethod
     def retrievePointsEarned():
-        pointsConfigurations = models.PointsOffer.objects.all()
-        serializer = serializers.PointsOfferSerializer(pointsConfigurations, many=True)
+        pointsConfigurations = models.PointsConfiguration.objects.all()
+        serializer = serializers.RetrievePointsConfigurationSerializer(pointsConfigurations, many=True)
         return serializer.data
 
 
@@ -556,7 +561,12 @@ class FeaturedService:
 
     @staticmethod
     def retrieveFeaturedStores():
-        query = models.FeaturedStore.objects.filter(store__dayschedule__yearlyDate__date=datetime.datetime.now()) \
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.today(), datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.today(), datetime.time.max)
+        )
+        query = models.FeaturedStore.objects.filter(Q(store__dayschedule__yearlyDate__date__range=datetime_range) |
+                                                    Q(store__specialdayschedule__yearlyDate__date__range=datetime_range)) \
             .prefetch_related('store__dayschedule_set__yearlyDate', 'store__dayschedule_set__music_set__musicType',
                               'store__specialdayschedule_set__music_set__musicType',
                               'store__dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set',
@@ -716,8 +726,13 @@ class SearchService:
 
         models.RecentSearch.objects.create(searchText=data['letters'], simpleUserId=simpleUser)
 
-        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date=datetime.datetime.now()) |
-                                            Q(specialdayschedule__yearlyDate__date=datetime.datetime.now()),
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.today(), datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.today(), datetime.time.max)
+        )
+
+        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date__range=datetime_range) |
+                                            Q(specialdayschedule__yearlyDate__date=datetime_range),
                                             storeType=data['storeType'], name__icontains=data['letters']). \
             prefetch_related('dayschedule_set__yearlyDate', "specialdayschedule_set__yearlyDate",
                              'dayschedule_set__music_set__musicType',
@@ -896,12 +911,13 @@ class StoreProfileService:
 
     @staticmethod
     def retrieveStore(storeId, dateFrom, dateTo):
-        date_list = [datetime.datetime.today() - datetime.timedelta(days=x) for x in range(7)]
 
-        if dateFrom is not None:
-            start = datetime.datetime.strptime(dateFrom, "%Y-%m-%d")
-            end = datetime.datetime.strptime(dateTo, "%Y-%m-%d")
-            date_list = [start + datetime.timedelta(days=x) for x in range(0, (end - start).days)]
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.strptime(dateFrom, "%Y-%m-%d"),
+                                      datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.strptime(dateTo, "%Y-%m-%d"),
+                                      datetime.time.max)
+        )
 
         store: models.Store = models.Store.objects.filter(id=storeId).first()
         floorPlan: models.FloorPlan = store.dayschedule_set.first().floorPlanId
@@ -1010,7 +1026,7 @@ class StoreProfileService:
                                               "maxSeats": store.specialdayschedule_set.filter(
                                                   yearlyDate__date=schedule.yearlyDate.date).first().floorPlan.maxSeats
                                           } if schedule.isSpecial else None
-                                      } for schedule in store.dayschedule_set.filter(yearlyDate__date__in=date_list,
+                                      } for schedule in store.dayschedule_set.filter(yearlyDate__date__range=datetime_range,
                                                                                      isSpecial=False).distinct()
                                       # check special day schedule also
                                   ] + [
@@ -1071,7 +1087,7 @@ class StoreProfileService:
                                           }
                                       } for schedule in
                                       store.specialdayschedule_set.prefetch_related('floorPlan').filter(
-                                          yearlyDate__date__in=date_list).distinct()
+                                          yearlyDate__date__range=datetime_range).distinct()
                                   ]
             }
         }
@@ -1079,13 +1095,17 @@ class StoreProfileService:
 
     @staticmethod
     def retrieveStorePlanInfo(data):
-        schedule = models.DaySchedule.objects.filter(yearlyDate__date=data["date"], storeId=data["storeId"]).first()
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.max)
+        )
+        schedule = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range, storeId=data["storeId"]).first()
         floorPlan: models.FloorPlan = schedule.floorPlanId
         reservationSeatsInfo = models.ReservationSeatsInfo.objects \
             .filter(reservationId__storeId=data["storeId"], reservationId__dayScheduleId__yearlyDate__date=data["date"]) \
             .prefetch_related("reservationId", "reservationId__simpleUserId__user").distinct()
         if schedule.isSpecial:
-            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"],
+            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=datetime_range,
                                                                 storeId=data["storeId"]).first()
             floorPlan = schedule.floorPlan
             reservationSeatsInfo = models.ReservationSeatsInfo.objects \
@@ -1114,10 +1134,15 @@ class StoreProfileService:
                 for reservationsBarSeatsInfo in reservation.reservationsbarseatsinfo_set.all():
                     pass
 
-        schedule = models.DaySchedule.objects.filter(yearlyDate__date=data["date"], storeId=data["storeId"]).first()
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.max)
+        )
+
+        schedule = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range, storeId=data["storeId"]).first()
         barSeatsPlan: models.BarSeatsPlan = schedule.barSeatsPlanId
         if schedule.isSpecial:
-            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate=data["date"],
+            schedule = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=datetime_range,
                                                                 storeId=data["storeId"]).first()
             barSeatsPlan = schedule.barSeatsPlan
 
@@ -1188,14 +1213,19 @@ class StoreProfileService:
 class StoreStepDealsService:
     @staticmethod
     def retrieveStoreDealsSchedule(data):
-        query = models.DaySchedule.objects.filter(yearlyDate__date=data["date"]) \
+        datetime_range = (
+            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.min),
+            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.max)
+        )
+
+        query = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range) \
             .prefetch_related('storeId', 'daytime_set', 'deals', 'event', 'music_set__musicType',
                               'barSeatsPlanId__barseatsinfo_set').first()
 
         if query is None:
             return None
         if query.isSpecial:
-            query = models.SpecialDaySchedule.objects.filter(yearlyDate__date=data["date"]) \
+            query = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=datetime_range) \
                 .prefetch_related('storeId', 'daytime_set', 'deals', 'event', 'music_set__musicType',
                                   'barSeatsPlan__barseatsinfo_set').first()
 
