@@ -702,10 +702,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class SimpleUser(models.Model):
-    firstname = models.CharField(max_length=128, db_column="firstname")
-    lastname = models.CharField(max_length=128, db_column="lastname")
+    firstName = models.CharField(max_length=128, db_column="firstname")
+    lastName = models.CharField(max_length=128, db_column="lastname")
     points = models.IntegerField(db_column="points", default=0)
-    isFromSocial = models.BooleanField(default=False, db_column="isFromSocial")
+    isFromFacebook = models.BooleanField(default=False, db_column="isFromFacebook")
+    isFromGoogle = models.BooleanField(default=False, db_column="isFromGoogle")
     newsLetters = models.BooleanField(default=False, db_column="newsLetters")
     noShow = models.IntegerField(db_column="noShow", default=0)
     notifications = models.ManyToManyField(Notification, db_column="notifications")
@@ -718,13 +719,13 @@ class SimpleUser(models.Model):
         db_table = "SimpleUser"
 
     def __str__(self):
-        return f"{self.firstname} {self.lastname}"
+        return f"{self.firstName} {self.lastName}"
 
     @property
     def fullName(self):
         return {
-            "firstName": self.firstname,
-            "lastName": self.lastname
+            "firstName": self.firstName,
+            "lastName": self.lastName
         }
 
 

@@ -11,14 +11,14 @@ class ImageSerializer(ModelSerializer):
 
 class FullNameSerializer(ModelSerializer):
     class Meta:
-        model = models.SimpleUser
+        model = models.User
         fields = ["firstName", "lastName"]
 
 
 class PhoneSerializer(ModelSerializer):
     class Meta:
-        models = models.Phone
-        fields = ["dialCode", "internationalNumber", "isoCode", "nationalNumber", "image"]
+        model = models.Phone
+        fields = ["dialCode", "internationalNumber", "isoCode", "nationalNumber"]
 
 
 class UserSerializer(ModelSerializer):
@@ -112,3 +112,15 @@ class ReviewDetailsSerializer(ModelSerializer):
     class Meta:
         model = models.ReviewDetailsType
         fields = ["code", "name", "description"]
+
+
+class SimpleUserSerializerAuthenticationResponse(ModelSerializer):
+    token = serializers.CharField(max_length=512, source="user.token")
+    email = serializers.CharField(max_length=60, source="user.email")
+    # fullName = FullNameSerializer(read_only=True)
+    phone = PhoneSerializer(read_only=True, source="user.phone")
+    image = serializers.CharField(max_length=1024, source="user.image")
+
+    class Meta:
+        model = models.SimpleUser
+        fields = ['id', 'email', 'points', 'fullName', 'phone', 'image', 'token', 'isFromFacebook', 'isFromGoogle']

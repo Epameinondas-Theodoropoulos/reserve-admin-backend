@@ -160,59 +160,57 @@ class UserService:
         if models.User.objects.filter(email=data["email"]).first() is not None:
             raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
 
-        user = models.User.objects.create_user(email=data["email"], role="SIMPLE_USER")
-        user.set_password(data["password"])
+        user = models.User.objects.create_user(email=data["email"], role="SIMPLE_USER", password=data["password"])
         token = utils.generate_jwt_token(user)
         user.token = token
         user.save()
-        simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
+        simpleUser = models.SimpleUser.objects.create(user=user, firstName=data["firstName"], lastName=data["lastName"],
                                                       points=150)
-
-        registerUserSerializer = serializers.UserSerializer(user)
-        registerSimpleUserSerializer = serializers.SimpleUserSerializer(simpleUser)
-        data = dict(registerUserSerializer.data) | dict(registerSimpleUserSerializer.data)
-        print(data)
-
-        return data
+        return serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
 
     @staticmethod
     def registerFacebookUser(data):
-        if models.User.objects.filter(email=data["email"]).first() is not None:
-            raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
+        # https://graph.facebook.com/me?access_token=xxxxxxxxxxxxxxxxx
+        user = models.User.objects.filter(email=data["email"]).first()
+        if user is not None:
+            # if user.token != data["token"]:
+            #     raise faults.ServiceFault("Invalid token authentication!", error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
 
-        user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
-        token = utils.generate_jwt_token(user)
-        user.token = token
-        user.save()
-        simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
-                                                      points=150, isFromSocial=True)
+            simpleUser = user.simpleuser
+            data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
+        else:
+            user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
+            token = utils.generate_jwt_token(user)
+            user.token = token
+            user.save()
+            simpleUser = models.SimpleUser.objects.create(user=user, firstName=data["firstName"], lastName=data["lastName"],
+                                                          points=150, isFromFacebook=True)
 
-        registerUserSerializer = serializers.UserSerializer(user)
-        registerSimpleUserSerializer = serializers.SimpleUserSerializer(simpleUser)
-        data = dict(registerUserSerializer.data) | dict(registerSimpleUserSerializer.data)
-        print(data)
+            data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
 
         return data
 
     @staticmethod
     def registerGoogleUser(data):
-        if models.User.objects.filter(email=data["email"]).first() is not None:
-            raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
+        user = models.User.objects.filter(email=data["email"]).first()
+        if user is not None:
+            # if user.token != data["token"]:
+            #     raise faults.ServiceFault("Invalid token authentication!", error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
 
-        user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
-        token = utils.generate_jwt_token(user)
-        user.token = token
-        user.save()
-        simpleUser = models.SimpleUser.objects.create(user=user, firstname=data["firstName"], lastname=data["lastName"],
-                                                      points=150, isFromSocial=True,
-                                                      serverAuthCode=data["serverAuthCode"],
-                                                      idToken=data["authentication"]["idToken"],
-                                                      accessToken=data["authentication"]["accessToken"])
+            simpleUser = user.simpleuser
+            data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
+        else:
+            user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
+            token = utils.generate_jwt_token(user)
+            user.token = token
+            user.save()
+            simpleUser = models.SimpleUser.objects.create(user=user, firstName=data["firstName"], lastName=data["lastName"],
+                                                          points=150, isFromGoogle=True,
+                                                          serverAuthCode=data["serverAuthCode"],
+                                                          idToken=data["authentication"]["idToken"],
+                                                          accessToken=data["authentication"]["accessToken"])
 
-        registerUserSerializer = serializers.UserSerializer(user)
-        registerSimpleUserSerializer = serializers.SimpleUserSerializer(simpleUser)
-        data = dict(registerUserSerializer.data) | dict(registerSimpleUserSerializer.data)
-        print(data)
+            data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
 
         return data
 
@@ -229,17 +227,11 @@ class UserService:
             raise faults.ServiceFault("Invalid password!", error_code=error_codes.INVALID_PASSWORD)
 
         simpleUser = models.SimpleUser.objects.filter(user=user).first()
-        Token.objects.filter(user=user).delete()
-        token = Token.objects.create(user=user)
-        user.token = token.key
+        token = utils.generate_jwt_token(user)
+        user.token = token
         user.save()
 
-        loginUserSerializer = serializers.UserSerializer(user)
-        loginSimpleUserSerializer = serializers.SimpleUserSerializer(simpleUser)
-        data = dict(loginUserSerializer.data) | dict(loginSimpleUserSerializer.data)
-        print(data)
-
-        return data
+        return serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
 
     @staticmethod
     def autoLoginUser(token):
@@ -250,17 +242,11 @@ class UserService:
                                       error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
 
         simpleUser = models.SimpleUser.objects.filter(user=user).first()
-        Token.objects.filter(user=user).delete()
-        token = Token.objects.create(user=user)
-        user.token = token.key
+        token = utils.generate_jwt_token(user)
+        user.token = token
         user.save()
 
-        loginUserSerializer = serializers.UserSerializer(user)
-        loginSimpleUserSerializer = serializers.SimpleUserSerializer(simpleUser)
-        data = dict(loginUserSerializer.data) | dict(loginSimpleUserSerializer.data)
-        print(data)
-
-        return data
+        return serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
 
     @staticmethod
     def sendUuidToEmail(data):
@@ -385,8 +371,8 @@ class ProfileService:
         except Exception:
             raise faults.ServiceFault("User does not contain simple user!", error_code=error_codes.NULL_SIMPLE_USER)
 
-        simpleUser.firstname = data["firstName"]
-        simpleUser.lastname = data["lastName"]
+        simpleUser.firstName = data["firstName"]
+        simpleUser.lastName = data["lastName"]
         user.image = data["image"]
         simpleUser.save()
         user.save()
@@ -487,7 +473,7 @@ class ProfileService:
                         "comment": q.comment,
                         "createDate": utils.serializeTimezone(q.createDate),
                         "reservationId": q.reservation.id,
-                        "firstName": simpleUser.firstname
+                        "firstName": simpleUser.firstName
                     },
                     "detail": [
                         {
@@ -823,7 +809,7 @@ class StoreProfileService:
                         "comment": q.comment,
                         "createDate": utils.serializeTimezone(q.createDate),
                         "reservationId": q.reservation.id,
-                        "firstName": q.simpleUserId.firstname
+                        "firstName": q.simpleUserId.firstName
                     },
                     "detail": [
                         {
@@ -1387,7 +1373,7 @@ class ReservationService:
                         "comment": q.comment,
                         "createDate": q.createDate,
                         "reservationId": q.reservation.id,
-                        "firstName": simpleUser.firstname
+                        "firstName": simpleUser.firstName
                     },
                     "detail": [
                         {
