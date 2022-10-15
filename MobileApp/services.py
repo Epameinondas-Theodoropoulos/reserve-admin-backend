@@ -169,7 +169,9 @@ class UserService:
                                                           points=150, isFromGoogle=True,
                                                           serverAuthCode=data["serverAuthCode"],
                                                           idToken=data["authentication"]["idToken"],
-                                                          accessToken=data["authentication"]["accessToken"])
+                                                          accessToken=data["authentication"]["accessToken"],
+                                                          expires=data["authentication"]["expires"],
+                                                          expires_in=data["authentication"]["expires_in"])
 
             data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
 

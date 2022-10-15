@@ -718,6 +718,8 @@ class SimpleUser(models.Model):
     accessToken = models.CharField(max_length=1024, db_column="accessToken", null=True, blank=True)
     idToken = models.CharField(max_length=1024, db_column="idToken", null=True, blank=True)
     user = models.OneToOneField(User, on_delete=models.CASCADE)
+    expires = models.IntegerField(db_column="expires", null=True, blank=True)
+    expires_in = models.IntegerField(db_column="expires_in", null=True, blank=True)
 
     class Meta:
         db_table = "SimpleUser"
