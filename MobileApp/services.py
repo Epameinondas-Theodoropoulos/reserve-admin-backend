@@ -259,6 +259,15 @@ class UserService:
         user.delete()
         return {"success": True}
 
+    @staticmethod
+    def logout(token):
+        user = models.User.objects.filter(token=token).first()
+        if user is None:
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
+        user.token = None
+        user.save()
+        return True
+
 
 class ProfileService:
     @staticmethod
@@ -449,16 +458,7 @@ class FeaturedService:
     @staticmethod
     def retrieveFeaturedEvents():
         retrieveFeaturedEventsQuerySet = models.FeaturedEvent.objects.prefetch_related("event", "store").all()
-        retrieveFeaturedEventsResponse = []
-        for query in retrieveFeaturedEventsQuerySet:
-            retrieveFeaturedEventsResponse.append({
-                "id": query.store.id,
-                "storeType": query.store.storeType,
-                "eventName": query.event.eventName,
-                "eventTexts": query.event.eventText,
-                "eventImg": query.event.eventImg.objectUrl
-            })
-        return retrieveFeaturedEventsResponse
+        return serializers.FeaturedEventsSerializer(retrieveFeaturedEventsQuerySet, many=True).data
 
     @staticmethod
     def retrieveFeaturedStores():

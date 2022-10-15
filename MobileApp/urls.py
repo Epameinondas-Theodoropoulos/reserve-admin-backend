@@ -60,4 +60,5 @@ urlpatterns = [
     path("storeStepTwo/peopleAvailability", views.retrievePeopleAvailability),
     path("storeStepThree/reserveTempSeats", views.reserveTempSeats),
     path("confirmation/sendReservation", views.submitReservation),
+    path("auth/logout", views.logout),
 ]

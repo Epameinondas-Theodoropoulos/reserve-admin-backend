@@ -243,3 +243,15 @@ class ListingStoresSerializer(ModelSerializer):
         model = models.Store
         fields = ['id', 'name', 'city', 'stars', 'starsCount', 'hasParties', 'hasDeals', 'attachmentId',
                   'minimumReservationPrice', 'minimumReservationPersons', 'storeType', 'isOpen', 'createDate', 'online']
+
+
+class FeaturedEventsSerializer(ModelSerializer):
+    id = serializers.IntegerField(source="store.id")
+    storeType = serializers.CharField(source="store.storeType")
+    eventName = serializers.CharField(source="event.eventName")
+    eventTexts = serializers.CharField(source="event.eventText")
+    eventImg = serializers.CharField(source="event.eventImg")
+
+    class Meta:
+        model = models.FeaturedEvent
+        fields = ['id', 'storeType', 'eventName', 'eventTexts', 'eventImg']

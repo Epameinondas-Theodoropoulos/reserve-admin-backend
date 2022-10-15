@@ -432,3 +432,12 @@ def submitReservation(request):
     token = request.headers['Authorization'].split(' ')[1]
     result = services.ReservationService.submitReservation(request.data, token)
     return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+def logout(request):
+    if 'Authorization' not in request.headers:
+        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+    token = request.headers['Authorization'].split(' ')[1]
+    result = services.UserService.logout(token)
+    return Response(result, status=status.HTTP_200_OK)
