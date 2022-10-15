@@ -2,8 +2,9 @@ from rest_framework.decorators import api_view
 from . import services
 from rest_framework.response import Response
 from rest_framework import status
-from . import faults
 from . import error_codes
+from rest_framework.validators import ValidationError as ValidationFault
+from rest_framework.exceptions import APIException as ServiceFault
 
 
 @api_view(['POST'])
@@ -28,46 +29,26 @@ def retrieveNotifications(request):
 
 @api_view(['POST'])
 def register(request):
-    try:
-        data = services.UserService.registerUser(request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code == 0:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.UserService.registerUser(request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def facebookRegister(request):
-    try:
-        data = services.UserService.registerFacebookUser(request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code == 0:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.UserService.registerFacebookUser(request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def googleRegister(request):
-    try:
-        data = services.UserService.registerGoogleUser(request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code == 0:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.UserService.registerGoogleUser(request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def login(request):
-    try:
-        data = services.UserService.loginUser(request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code == 0:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.UserService.loginUser(request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -75,47 +56,26 @@ def autoLogin(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-
-    try:
-        data = services.UserService.autoLoginUser(token)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.UserService.autoLoginUser(token)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def sendUuidToEmail(request):
-    try:
-        data = services.UserService.sendUuidToEmail(request.data)
-        return Response(data, status=status.HTTP_202_ACCEPTED)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.UserService.sendUuidToEmail(request.data)
+    return Response(data, status=status.HTTP_202_ACCEPTED)
 
 
 @api_view(['POST'])
 def sendUuidFromEmail(request):
-    try:
-        data = services.UserService.sendUuidFromEmail(request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.UserService.sendUuidFromEmail(request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def confirmPassword(request):
-    try:
-        data = services.UserService.confirmPassword(request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.UserService.confirmPassword(request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -123,14 +83,8 @@ def changePassword(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-
-    try:
-        data = services.ProfileService.changePassword(token, request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.ProfileService.changePassword(token, request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -138,14 +92,8 @@ def changePhoneSendSms(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-
-    try:
-        data = services.ProfileService.changePhoneSendSms(token, request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)@api_view(['POST'])
+    data = services.ProfileService.changePhoneSendSms(token, request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -153,36 +101,20 @@ def confirmationUuidSms(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-
-    try:
-        data = services.ProfileService.confirmationUuidSms(token, request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_401_UNAUTHORIZED)
+    data = services.ProfileService.confirmationUuidSms(token, request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def submitProfile(request):
-    try:
-        data = services.ProfileService.submitProfile(request.data)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.ProfileService.submitProfile(request.data)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrievePointsEarned(request):
-    try:
-        data = services.PointsConfigurationService.retrievePointsEarned()
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_404_NOT_FOUND)
+    data = services.PointsConfigurationService.retrievePointsEarned()
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['DELETE'])
@@ -190,13 +122,8 @@ def deleteNotification(request, notificationId):
     if 'Authorization' not in request.headers:
         return Response(status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        data = services.NotificationService.deleteNotification(token, notificationId)
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.NotificationService.deleteNotification(token, notificationId)
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -245,24 +172,14 @@ def deleteAccount(request):
 
 @api_view(['GET'])
 def whatIs(request):
-    try:
-        data = services.GeneralInformationService.whatIs()
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.GeneralInformationService.whatIs()
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def howItWorks(request):
-    try:
-        data = services.GeneralInformationService.howItWorks()
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.GeneralInformationService.howItWorks()
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -273,46 +190,26 @@ def faq(request):
 
 @api_view(['GET'])
 def termsOfUse(request):
-    try:
-        data = services.GeneralInformationService.termsOfUse()
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.GeneralInformationService.termsOfUse()
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def privacyPolicy(request):
-    try:
-        data = services.GeneralInformationService.privacyPolicy()
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.GeneralInformationService.privacyPolicy()
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrieveCommunication(request):
-    try:
-        data = services.GeneralInformationService.retrieveCommunication()
-        return Response(data, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+    data = services.GeneralInformationService.retrieveCommunication()
+    return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def submitReport(request):
-    try:
-        result = services.GeneralInformationService.submitReport(request.data)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.GeneralInformationService.submitReport(request.data)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -320,13 +217,8 @@ def searchWithLetters(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.SearchService.searchWithLetters(request.data, token)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.SearchService.searchWithLetters(request.data, token)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -336,13 +228,8 @@ def searchAllStores(request):
     token = request.headers['Authorization'].split(' ')[1]
     pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
     pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-    try:
-        result = services.SearchService.searchWithLetters(request.data, token, pageNumber, pageSize)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.SearchService.searchWithLetters(request.data, token, pageNumber, pageSize)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -350,13 +237,8 @@ def retrieveRecentSearch(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.SearchService.retrieveRecentSearch(token)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.SearchService.retrieveRecentSearch(token)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -366,13 +248,8 @@ def retrieveFavouritesStores(request):
     token = request.headers['Authorization'].split(' ')[1]
     pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
     pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-    try:
-        result = services.ProfileService.retrieveFavouritesStores(token, pageNumber, pageSize)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ProfileService.retrieveFavouritesStores(token, pageNumber, pageSize)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -382,37 +259,22 @@ def retrieveUserReviewsReservations(request, reservationId=None):
     token = request.headers['Authorization'].split(' ')[1]
     pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
     pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-    try:
-        result = services.ProfileService.retrieveUserReviewsReservations(token, reservationId, pageNumber, pageSize)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ProfileService.retrieveUserReviewsReservations(token, reservationId, pageNumber, pageSize)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrieveStoreReviews(request):
     pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
     pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-    try:
-        result = services.StoreProfileService.retrieveStoreReviews(request.data, pageNumber, pageSize)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.retrieveStoreReviews(request.data, pageNumber, pageSize)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def retrieveStoreDealsSchedule(request):
-    try:
-        result = services.StoreStepDealsService.retrieveStoreDealsSchedule(request.data)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreStepDealsService.retrieveStoreDealsSchedule(request.data)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -422,13 +284,8 @@ def retrieveAllValidReservations(request):
     token = request.headers['Authorization'].split(' ')[1]
     pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
     pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-    try:
-        result = services.ReservationService.retrieveReservations(token, pageNumber, pageSize)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ReservationService.retrieveReservations(token, pageNumber, pageSize)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -438,13 +295,8 @@ def retrieveAllCanceledReservations(request):
     token = request.headers['Authorization'].split(' ')[1]
     pageSize = int(request.GET['pageSize']) if 'pageSize' in request.GET else None
     pageNumber = int(request.GET['pageNumber']) if 'pageNumber' in request.GET else 1
-    try:
-        result = services.ReservationService.retrieveReservations(token, pageNumber, pageSize, cancelled=True)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ReservationService.retrieveReservations(token, pageNumber, pageSize, cancelled=True)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -452,24 +304,14 @@ def retrieveReservation(request, reservationId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.ReservationService.retrieveReservations(token, reservationId=reservationId)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ReservationService.retrieveReservations(token, reservationId=reservationId)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def cancelReservation(request, reservationId):
-    try:
-        services.ReservationService.cancelReservation(reservationId)
-        return Response(status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    services.ReservationService.cancelReservation(reservationId)
+    return Response(status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -477,13 +319,8 @@ def retrieveExistingReview(request, reservationId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.ReservationService.retrieveExistingReview(token, reservationId)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ReservationService.retrieveExistingReview(token, reservationId)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -491,24 +328,14 @@ def storeUserReview(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.ReservationService.storeUserReview(token, request.data)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ReservationService.storeUserReview(token, request.data)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrieveReviewDetailTypes(request):
-    try:
-        result = services.ReservationService.retrieveReviewDetailTypes()
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ReservationService.retrieveReviewDetailTypes()
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['POST', 'DELETE'])
@@ -516,16 +343,11 @@ def setFavourite(request, storeId=None):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        if request.method == 'POST':
-            services.StoreProfileService.setFavourite(token, request.data)
-        elif request.method == 'DELETE':
-            services.StoreProfileService.deleteFavourite(token, storeId)
-        return Response(status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    if request.method == 'POST':
+        services.StoreProfileService.setFavourite(token, request.data)
+    elif request.method == 'DELETE':
+        services.StoreProfileService.deleteFavourite(token, storeId)
+    return Response(status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -533,13 +355,8 @@ def getFavourite(request, storeId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.StoreProfileService.getFavourite(token, storeId)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.getFavourite(token, storeId)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -547,25 +364,15 @@ def alreadyReservation(request, storeId):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.StoreProfileService.alreadyReservation(token, storeId)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.alreadyReservation(token, storeId)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def menuTourImages(request, storeId):
     show = request.GET['show'] if 'show' in request.GET else "menu"
-    try:
-        result = services.StoreProfileService.menuTourImages(storeId, show)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.menuTourImages(storeId, show)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
@@ -573,70 +380,40 @@ def retrieveRecentReservations(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.ListingService.retrieveRecentReservations(token)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ListingService.retrieveRecentReservations(token)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrieveStore(request, storeId):
     dateFrom = str(request.GET['dateFrom']) if 'dateFrom' in request.GET else None
     dateTo = str(request.GET['dateTo']) if 'dateTo' in request.GET else None
-    try:
-        result = services.StoreProfileService.retrieveStore(storeId, dateFrom, dateTo)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.retrieveStore(storeId, dateFrom, dateTo)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrieveStorePlanInfo(request):
-    try:
-        result = services.StoreProfileService.retrieveStorePlanInfo(request.data)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.retrieveStorePlanInfo(request.data)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrieveBarSeatsInfo(request):
-    try:
-        result = services.StoreProfileService.retrieveBarSeatsInfo(request.data)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.retrieveBarSeatsInfo(request.data)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])
 def retrievePointsOffers(request, storeId):
-    try:
-        result = services.StoreProfileService.retrievePointsOffers(storeId)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.retrievePointsOffers(storeId)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
 def retrievePeopleAvailability(request):
-    try:
-        result = services.StoreProfileService.retrievePeopleAvailability(request.data)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.StoreProfileService.retrievePeopleAvailability(request.data)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -644,13 +421,8 @@ def reserveTempSeats(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        services.ReservationService.reserveTempSeats(request.data, token)
-        return Response(status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    services.ReservationService.reserveTempSeats(request.data, token)
+    return Response(status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -658,10 +430,5 @@ def submitReservation(request):
     if 'Authorization' not in request.headers:
         return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
     token = request.headers['Authorization'].split(' ')[1]
-    try:
-        result = services.ReservationService.submitReservation(request.data, token)
-        return Response(result, status=status.HTTP_200_OK)
-    except faults.ServiceFault as serviceFault:
-        if serviceFault.error_code is None:
-            return Response(status.HTTP_500_INTERNAL_SERVER_ERROR)
-        return Response({"errorCode": serviceFault.error_code}, status=status.HTTP_406_NOT_ACCEPTABLE)
+    result = services.ReservationService.submitReservation(request.data, token)
+    return Response(result, status=status.HTTP_200_OK)

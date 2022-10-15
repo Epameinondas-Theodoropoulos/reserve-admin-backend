@@ -8,6 +8,9 @@ from hashlib import sha256
 from ReserveBackendApi import settings
 import datetime
 from twilio.rest import Client
+from rest_framework.response import Response
+from . import error_codes
+from rest_framework import status
 
 
 # def sendSMS(numbers, message):
@@ -61,3 +64,52 @@ def generate_jwt_token(user):
     }, settings.SECRET_KEY, algorithm='HS256')
 
     return token
+
+
+def datetimeRange(date):
+    datetime_range = (
+        datetime.datetime.combine(datetime.datetime.strptime(date, "%Y-%m-%d"),
+                                  datetime.time.min),
+        datetime.datetime.combine(datetime.datetime.strptime(date, "%Y-%m-%d"),
+                                  datetime.time.max)
+    )
+    return datetime_range
+
+
+def datetimeRangeFullFormat(date: str):
+    datetimeFormat, timezoneStr = date.split(" GMT", maxsplit=1)
+    # +0300 (Eastern European Summer Time)
+    [timezoneNumber, timezoneName] = timezoneStr.split(" ", maxsplit=1)
+    hours = int(timezoneNumber[0:2])
+    minutes = int(timezoneNumber[2:4])
+
+    dt = datetime.datetime.strptime(datetimeFormat, "%a %b %d %Y %X")
+    dt += datetime.timedelta(hours=hours, minutes=minutes)
+
+    datetime_range = (
+        datetime.datetime.combine(dt, datetime.time.min),
+        datetime.datetime.combine(dt, datetime.time.max)
+    )
+    return {
+        "datetimeRange": datetime_range,
+        "timezoneNumber": timezoneNumber,
+        "timezoneName": timezoneName
+    }
+
+
+def datetimeStrFullFormat(dt: datetime.datetime, timezoneNumber: str, timezoneName: str):
+    hours = int(timezoneNumber[0:2])
+    minutes = int(timezoneNumber[2:4])
+    dt -= datetime.timedelta(hours=hours, minutes=minutes)
+    dt_str = datetime.datetime.strftime(dt, "%a %b %d %Y %X")
+    dt_str += f"GMT{timezoneNumber} {timezoneName}"
+    return dt_str
+
+
+def tokenValidation(operation):
+    def validateToken(*args, **kwargs):
+        request = args[0]
+        if 'Authorization' not in request.headers:
+            return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
+        operation(*args, **kwargs)
+    return validateToken

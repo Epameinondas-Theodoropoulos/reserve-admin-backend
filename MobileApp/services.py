@@ -1,15 +1,14 @@
 from . import models
 from . import serializers
-from . import faults
 from . import error_codes
 from . import utils
 from django.db.models import Q
-from geopy.distance import distance
-from rest_framework.authtoken.models import Token
 from django.core.mail import send_mail
 from ReserveBackendApi.settings import EMAIL_HOST_USER
 import datetime
 import schedule
+from rest_framework.validators import ValidationError as ValidationFault
+from rest_framework.exceptions import APIException as ServiceFault
 
 
 class ListingService:
@@ -19,14 +18,10 @@ class ListingService:
         if 'sortBy' in request_data:
             sortBy = request_data['sortBy']
 
-        datetime_range = (
-            datetime.datetime.combine(datetime.datetime.strptime(request_data['currentDate'], "%Y-%m-%d"), datetime.time.min),
-            datetime.datetime.combine(datetime.datetime.strptime(request_data['currentDate'], "%Y-%m-%d"), datetime.time.max)
-        )
-
-        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date__range=datetime_range) |
-                                            Q(specialdayschedule__yearlyDate__date__range=datetime_range),
-                                            storeType=request_data['storeType']). \
+        query = models.Store.objects.filter(
+            Q(dayschedule__yearlyDate__date__range=utils.datetimeRange(request_data['currentDate'])) |
+            Q(specialdayschedule__yearlyDate__date__range=utils.datetimeRange(request_data['currentDate'])),
+            storeType=request_data['storeType']). \
             prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
                              'specialdayschedule_set__music_set__musicType',
                              'dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set', 'address__province',
@@ -55,48 +50,12 @@ class ListingService:
         if pageSize is not None:
             query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
 
-        data = []
-        for q in query:
-            isOpen = q.storeOpen
-            ds = q.dayschedule_set.first()
-            if ds.isSpecial or ds is None:
-                ds = q.specialdayschedule_set.first()
-            minimumReservationPrice = ds.price
-            minimumReservationPersons = ds.people
-            if q.floorPlanEnabled:
-                seats = ds.floorPlanId.seat_set.all()
-                minFactor = -1
-                for seat in seats:
-                    for detail in seat.seatsinfodetail_set.all():
-                        factor = detail.minPrice / detail.minPeople
-                        if factor < minFactor:
-                            minFactor = factor
-                            minimumReservationPersons = detail.minPeople
-                            minimumReservationPrice = detail.minPrice
+        if sortBy == 3:
+            for q in query:
+                q.calculateDistance(request_data['userLatitude'], request_data['userLongitude'])
 
-            d = {
-                'id': q.id,
-                'name': q.name,
-                'city': q.address.province.name,
-                'stars': q.reviewsDetail.averageStars if isOpen else None,
-                'starsCount': q.reviewsDetail.starsCount if isOpen else None,
-                'hasParties': ds.hasEvent if isOpen else None,
-                'hasDeals': ds.hasDeals if isOpen else None,
-                'attachmentId': q.attachment.objectUrl,
-                'minimumReservationPrice': minimumReservationPrice if isOpen else None,
-                'minimumReservationPersons': minimumReservationPersons if isOpen else None,
-                'storeType': q.storeType,
-                'isOpen': isOpen,  # TODO storeOpen ?
-                'createDate': utils.serializeTimezone(q.createDate),
-                'online': q.online
-            }
+        data = serializers.ListingStoresSerializerWithDist(query, many=True).data
 
-            if sortBy == 3:
-                dist = distance((request_data['userLatitude'], request_data['userLongitude']),
-                                (q.address.latitude, q.address.longitude)).km
-                d['dist'] = dist
-
-            data.append(d)
         if sortBy == 2:
             data.sort(key=lambda x: x['minimumReservationPrice'])
         elif sortBy == 3:
@@ -105,14 +64,15 @@ class ListingService:
                 del dt['dist']
         elif sortBy == 4:
             data.sort(key=lambda x: x['stars'], reverse=True)
+        for d in data:
+            del d["dist"]
         return data
 
     @staticmethod
     def retrieveRecentReservations(token):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
         query = models.Reservation.objects.filter(simpleUserId=simpleUser).prefetch_related('storeId')[:6]
 
@@ -134,8 +94,7 @@ class NotificationService:
     def retrieveNotifications(token: str):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ValidationFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         favouriteStores = models.Store.objects.filter(favourite__simpleUserId=simpleUser).distinct()
@@ -158,7 +117,7 @@ class UserService:
     @staticmethod
     def registerUser(data):
         if models.User.objects.filter(email=data["email"]).first() is not None:
-            raise faults.ServiceFault("Email already exists", error_code=error_codes.EMAIL_ALREADY_EXISTS)
+            raise ServiceFault(error_codes.EMAIL_ALREADY_EXISTS)
 
         user = models.User.objects.create_user(email=data["email"], role="SIMPLE_USER", password=data["password"])
         token = utils.generate_jwt_token(user)
@@ -183,7 +142,8 @@ class UserService:
             token = utils.generate_jwt_token(user)
             user.token = token
             user.save()
-            simpleUser = models.SimpleUser.objects.create(user=user, firstName=data["firstName"], lastName=data["lastName"],
+            simpleUser = models.SimpleUser.objects.create(user=user, firstName=data["firstName"],
+                                                          lastName=data["lastName"],
                                                           points=150, isFromFacebook=True)
 
             data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
@@ -204,7 +164,8 @@ class UserService:
             token = utils.generate_jwt_token(user)
             user.token = token
             user.save()
-            simpleUser = models.SimpleUser.objects.create(user=user, firstName=data["firstName"], lastName=data["lastName"],
+            simpleUser = models.SimpleUser.objects.create(user=user, firstName=data["firstName"],
+                                                          lastName=data["lastName"],
                                                           points=150, isFromGoogle=True,
                                                           serverAuthCode=data["serverAuthCode"],
                                                           idToken=data["authentication"]["idToken"],
@@ -221,10 +182,10 @@ class UserService:
 
         user = models.User.objects.filter(email=email).first()
         if user is None:
-            raise faults.ServiceFault("User with that email was not found!", error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
 
         if not user.check_password(password):
-            raise faults.ServiceFault("Invalid password!", error_code=error_codes.INVALID_PASSWORD)
+            raise ServiceFault(error_codes.INVALID_PASSWORD)
 
         simpleUser = models.SimpleUser.objects.filter(user=user).first()
         token = utils.generate_jwt_token(user)
@@ -238,8 +199,7 @@ class UserService:
 
         user = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
 
         simpleUser = models.SimpleUser.objects.filter(user=user).first()
         token = utils.generate_jwt_token(user)
@@ -254,7 +214,7 @@ class UserService:
         user = models.User.objects.filter(email=email).first()
 
         if user is None:
-            raise faults.ServiceFault("User with that email does not exist!", error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
 
         uuid = utils.generate_random_code()
 
@@ -266,7 +226,7 @@ class UserService:
         )
 
         if result == 0:
-            raise faults.ServiceFault("Email has not been sent to user", error_code=error_codes.EMAIL_WAS_NOT_SENT)
+            raise ServiceFault(error_codes.EMAIL_WAS_NOT_SENT)
 
         user.uuid = uuid
         user.save()
@@ -278,7 +238,7 @@ class UserService:
         emailUuid = int(data["emailUuid"])
         user = models.User.objects.filter(uuid=emailUuid).first()
         if user is None:
-            raise faults.ServiceFault("Invalid email uuid for confirmation!", error_code=error_codes.INVALID_EMAIL_UUID)
+            raise ServiceFault(error_codes.INVALID_EMAIL_UUID)
 
         return {"success": True}
 
@@ -294,7 +254,7 @@ class UserService:
     def deleteAccount(token):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("User not found!", error_code=error_codes.USER_NOT_FOUND)
+            raise ServiceFault(error_codes.USER_NOT_FOUND)
 
         user.delete()
         return {"success": True}
@@ -305,12 +265,10 @@ class ProfileService:
     def changePassword(token, data):
         user = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
 
         if not user.check_password(data["oldPassword"]):
-            raise faults.ServiceFault("Invalid password!",
-                                      error_code=error_codes.INVALID_PASSWORD)
+            raise ServiceFault(error_codes.INVALID_PASSWORD)
 
         user.set_password(data["password"])
         user.save()
@@ -326,8 +284,7 @@ class ProfileService:
 
         user = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
 
         smsCode = utils.sendSMSPasswordConfirmation(data["internationalNumber"])
         user.smsCode = smsCode
@@ -340,11 +297,10 @@ class ProfileService:
     def confirmationUuidSms(token, data):
         user = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
 
         if user.smsCode != data["smsCode"]:
-            raise faults.ServiceFault("Invalid SMS code!", error_code=error_codes.INVALID_SMS_CODE)
+            raise ServiceFault(error_codes.INVALID_SMS_CODE)
 
         user.smsCode = None
         if user.phone is not None:
@@ -364,12 +320,12 @@ class ProfileService:
         user = models.User.objects.filter(email=email).first()
 
         if user is None:
-            raise faults.ServiceFault("User with that email not found!", error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
 
         try:
             simpleUser = user.simpleuser
         except Exception:
-            raise faults.ServiceFault("User does not contain simple user!", error_code=error_codes.NULL_SIMPLE_USER)
+            raise ServiceFault(error_codes.NULL_SIMPLE_USER)
 
         simpleUser.firstName = data["firstName"]
         simpleUser.lastName = data["lastName"]
@@ -383,8 +339,7 @@ class ProfileService:
     def retrieveFavouritesStores(token, pageNumber=1, pageSize=None):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         datetime_range = (
@@ -404,50 +359,13 @@ class ProfileService:
         if pageSize is not None:
             query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
 
-        data = []
-        for q in query:
-            isOpen = q.storeOpen
-            ds = q.dayschedule_set.first()
-            if ds.isSpecial or ds is None:
-                ds = q.specialdayschedule_set.first()
-            minimumReservationPrice = ds.price
-            minimumReservationPersons = ds.people
-            if q.floorPlanEnabled:
-                seats = ds.floorPlanId.seat_set.all()
-                minFactor = -1
-                for seat in seats:
-                    for detail in seat.seatsinfodetail_set.all():
-                        factor = detail.minPrice / detail.minPeople
-                        if factor < minFactor:
-                            minFactor = factor
-                            minimumReservationPersons = detail.minPeople
-                            minimumReservationPrice = detail.minPrice
-
-            d = {
-                'id': q.id,
-                'name': q.name,
-                'city': q.address.province.name,
-                'stars': q.reviewsDetail.averageStars if isOpen else None,
-                'starsCount': q.reviewsDetail.starsCount if isOpen else None,
-                'hasParties': ds.hasEvent if isOpen else None,
-                'hasDeals': ds.hasDeals if isOpen else None,
-                'attachmentId': q.attachment.objectUrl,
-                'minimumReservationPrice': minimumReservationPrice if isOpen else None,
-                'minimumReservationPersons': minimumReservationPersons if isOpen else None,
-                'storeType': q.storeType,
-                'isOpen': isOpen,
-                'createDate': utils.serializeTimezone(q.createDate),
-                'online': q.online
-            }
-            data.append(d)
-        return data
+        return serializers.ListingStoresSerializer(query, many=True).data
 
     @staticmethod
     def retrieveUserReviewsReservations(token, reservationId=None, pageNumber=1, pageSize=None):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         if reservationId is not None:
@@ -548,52 +466,16 @@ class FeaturedService:
             datetime.datetime.combine(datetime.datetime.today(), datetime.time.min),
             datetime.datetime.combine(datetime.datetime.today(), datetime.time.max)
         )
-        query = models.FeaturedStore.objects.filter(Q(store__dayschedule__yearlyDate__date__range=datetime_range) |
-                                                    Q(store__specialdayschedule__yearlyDate__date__range=datetime_range)) \
-            .prefetch_related('store__dayschedule_set__yearlyDate', 'store__dayschedule_set__music_set__musicType',
-                              'store__specialdayschedule_set__music_set__musicType',
-                              'store__dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set',
-                              'store__address__province',
-                              'store__address__postalCode__cityId', "store__reviewsDetail").distinct()
+        query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date__range=datetime_range) |
+                                            Q(specialdayschedule__yearlyDate__date__range=datetime_range),
+                                            featuredstore__isnull=False) \
+            .prefetch_related('dayschedule_set__yearlyDate', 'dayschedule_set__music_set__musicType',
+                              'specialdayschedule_set__music_set__musicType',
+                              'dayschedule_set__floorPlanId__seat_set__seatsinfodetail_set',
+                              'address__province',
+                              'address__postalCode__cityId', "reviewsDetail", "featuredstore").distinct()
 
-        data = []
-        for q in query:
-            isOpen = q.store.storeOpen
-            ds = q.store.dayschedule_set.first()
-            if ds.isSpecial or ds is None:
-                ds = q.store.specialdayschedule_set.first()
-            minimumReservationPrice = ds.price
-            minimumReservationPersons = ds.people
-            if q.store.floorPlanEnabled:
-                seats = ds.floorPlanId.seat_set.all()
-                minFactor = -1
-                for seat in seats:
-                    for detail in seat.seatsinfodetail_set.all():
-                        factor = detail.minPrice / detail.minPeople
-                        if factor < minFactor:
-                            minFactor = factor
-                            minimumReservationPersons = detail.minPeople
-                            minimumReservationPrice = detail.minPrice
-
-            d = {
-                'id': q.store.id,
-                'name': q.store.name,
-                'city': q.store.address.province.name,
-                'stars': q.store.reviewsDetail.averageStars if isOpen else None,
-                'starsCount': q.store.reviewsDetail.starsCount if isOpen else None,
-                'hasParties': ds.hasEvent if isOpen else None,
-                'hasDeals': ds.hasDeals if isOpen else None,
-                'attachmentId': q.store.attachment.objectUrl,
-                'minimumReservationPrice': minimumReservationPrice if isOpen else None,
-                'minimumReservationPersons': minimumReservationPersons if isOpen else None,
-                'storeType': q.store.storeType,
-                'isOpen': isOpen,
-                'createDate': utils.serializeTimezone(q.createDate),
-                'online': q.online
-            }
-            data.append(d)
-
-        return data
+        return serializers.ListingStoresSerializer(query, many=True).data
 
 
 class CityService:
@@ -626,8 +508,7 @@ class NewsLettersService:
     def saveNewsLetters(token, newsLetters):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser: models.SimpleUser = user.simpleuser
         simpleUser.newsLetters = newsLetters
         simpleUser.save()
@@ -640,8 +521,7 @@ class NewsLettersService:
     def retrieveNewLetters(token):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser: models.SimpleUser = user.simpleuser
         return {"newsLetters": simpleUser.newsLetters}
 
@@ -651,14 +531,14 @@ class GeneralInformationService:
     def whatIs():
         whatIs: models.GeneralInformation = models.GeneralInformation.objects.filter(type='WHAT_IS').first()
         if whatIs is None:
-            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
         return whatIs.description
 
     @staticmethod
     def howItWorks():
         howItWorks: models.GeneralInformation = models.GeneralInformation.objects.filter(type='HOW_IT_WORKS').first()
         if howItWorks is None:
-            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
         return howItWorks.description
 
     @staticmethod
@@ -671,21 +551,21 @@ class GeneralInformationService:
     def termsOfUse():
         termsOfUse = models.GeneralInformation.objects.filter(type='TERMS_OF_USE').first()
         if termsOfUse is None:
-            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
         return termsOfUse.description
 
     @staticmethod
     def privacyPolicy():
         privacyPolicy = models.GeneralInformation.objects.filter(type='PRIVACY_POLICY').first()
         if privacyPolicy is None:
-            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
         return privacyPolicy.description
 
     @staticmethod
     def retrieveCommunication():
         communications = models.GeneralInformation.objects.filter(type__in=['EMAIL', 'TELEPHONE']).distinct()
         if len(communications) == 0:
-            raise faults.ServiceFault('Object not found!', error_code=error_codes.OBJECT_NOT_FOUND)
+            raise ServiceFault(error_codes.OBJECT_NOT_FOUND)
         serializer = serializers.RetrieveCommunicationSerializer(communications, many=True)
         return serializer.data
 
@@ -693,7 +573,7 @@ class GeneralInformationService:
     def submitReport(data):
         serializer = serializers.SubmitReportSerializer(data=data)
         if not serializer.is_valid():
-            raise faults.ServiceFault('Invalid entry!', error_code=error_codes.INVALID_ENTRY)
+            raise ServiceFault(error_codes.INVALID_ENTRY)
         serializer.save()
         return {"success": True}
 
@@ -703,8 +583,7 @@ class SearchService:
     def searchWithLetters(data, token, pageNumber=1, pageSize=None):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         models.RecentSearch.objects.create(searchText=data['letters'], simpleUserId=simpleUser)
@@ -715,7 +594,7 @@ class SearchService:
         )
 
         query = models.Store.objects.filter(Q(dayschedule__yearlyDate__date__range=datetime_range) |
-                                            Q(specialdayschedule__yearlyDate__date=datetime_range),
+                                            Q(specialdayschedule__yearlyDate__date__range=datetime_range),
                                             storeType=data['storeType'], name__icontains=data['letters']). \
             prefetch_related('dayschedule_set__yearlyDate', "specialdayschedule_set__yearlyDate",
                              'dayschedule_set__music_set__musicType',
@@ -726,51 +605,13 @@ class SearchService:
         if pageSize is not None:
             query = query[(pageNumber - 1) * pageSize:pageNumber * pageSize]
 
-        data = []
-        for q in query:
-            isOpen = q.storeOpen
-            ds = q.dayschedule_set.first()
-            if ds.isSpecial or ds is None:
-                ds = q.specialdayschedule_set.first()
-            minimumReservationPrice = ds.price
-            minimumReservationPersons = ds.people
-            if q.floorPlanEnabled:
-                seats = ds.floorPlanId.seat_set.all()
-                minFactor = -1
-                for seat in seats:
-                    for detail in seat.seatsinfodetail_set.all():
-                        factor = detail.minPrice / detail.minPeople
-                        if factor < minFactor:
-                            minFactor = factor
-                            minimumReservationPersons = detail.minPeople
-                            minimumReservationPrice = detail.minPrice
-
-            d = {
-                'id': q.id,
-                'name': q.name,
-                'city': q.address.province.name,
-                'stars': q.reviewsDetail.averageStars if isOpen else None,
-                'starsCount': q.reviewsDetail.starsCount if isOpen else None,
-                'hasParties': ds.hasEvent if isOpen else None,
-                'hasDeals': ds.hasDeals if isOpen else None,
-                'attachmentId': q.attachment.objectUrl,
-                'minimumReservationPrice': minimumReservationPrice if isOpen else None,
-                'minimumReservationPersons': minimumReservationPersons if isOpen else None,
-                'storeType': q.storeType,
-                'isOpen': isOpen,
-                'createDate': utils.serializeTimezone(q.createDate),
-                'online': q.online
-            }
-            data.append(d)
-
-        return data
+        return serializers.ListingStoresSerializer(query, many=True).data
 
     @staticmethod
     def retrieveRecentSearch(token):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
         recentSearches = models.RecentSearch.objects.filter(simpleUserId=simpleUser).distinct().order_by('-id')[:5]
         return [
@@ -839,8 +680,7 @@ class StoreProfileService:
     def setFavourite(token, data):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         models.Favourite.objects.create(createDate=datetime.datetime.now(), storeId_id=data["id"],
@@ -850,8 +690,7 @@ class StoreProfileService:
     def getFavourite(token, storeId):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         favourite = models.Favourite.objects.filter(storeId_id=storeId, simpleUserId=simpleUser).first()
@@ -865,8 +704,7 @@ class StoreProfileService:
     def deleteFavourite(token, storeId):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         models.Favourite.objects.filter(storeId_id=storeId, simpleUserId=simpleUser).delete()
@@ -875,8 +713,7 @@ class StoreProfileService:
     def alreadyReservation(token, storeId):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         reservation = models.Reservation.objects.filter(simpleUserId=simpleUser, storeId_id=storeId).first()
@@ -1009,8 +846,9 @@ class StoreProfileService:
                                               "maxSeats": store.specialdayschedule_set.filter(
                                                   yearlyDate__date=schedule.yearlyDate.date).first().floorPlan.maxSeats
                                           } if schedule.isSpecial else None
-                                      } for schedule in store.dayschedule_set.filter(yearlyDate__date__range=datetime_range,
-                                                                                     isSpecial=False).distinct()
+                                      } for schedule in
+                                      store.dayschedule_set.filter(yearlyDate__date__range=datetime_range,
+                                                                   isSpecial=False).distinct()
                                       # check special day schedule also
                                   ] + [
                                       {
@@ -1082,7 +920,8 @@ class StoreProfileService:
             datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.min),
             datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.max)
         )
-        schedule = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range, storeId=data["storeId"]).first()
+        schedule = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range,
+                                                     storeId=data["storeId"]).first()
         floorPlan: models.FloorPlan = schedule.floorPlanId
         reservationSeatsInfo = models.ReservationSeatsInfo.objects \
             .filter(reservationId__storeId=data["storeId"], reservationId__dayScheduleId__yearlyDate__date=data["date"]) \
@@ -1122,7 +961,8 @@ class StoreProfileService:
             datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.max)
         )
 
-        schedule = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range, storeId=data["storeId"]).first()
+        schedule = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range,
+                                                     storeId=data["storeId"]).first()
         barSeatsPlan: models.BarSeatsPlan = schedule.barSeatsPlanId
         if schedule.isSpecial:
             schedule = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=datetime_range,
@@ -1196,19 +1036,16 @@ class StoreProfileService:
 class StoreStepDealsService:
     @staticmethod
     def retrieveStoreDealsSchedule(data):
-        datetime_range = (
-            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.min),
-            datetime.datetime.combine(datetime.datetime.strptime(data["date"], "%Y-%m-%d"), datetime.time.max)
-        )
-
-        query = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range) \
+        query = models.DaySchedule.objects.filter(
+            yearlyDate__date__range=utils.datetimeRangeFullFormat(data["date"])["datetimeRange"]) \
             .prefetch_related('storeId', 'daytime_set', 'deals', 'event', 'music_set__musicType',
                               'barSeatsPlanId__barseatsinfo_set').first()
 
         if query is None:
             return None
         if query.isSpecial:
-            query = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=datetime_range) \
+            query = models.SpecialDaySchedule.objects.filter(
+                yearlyDate__date__range=utils.datetimeRangeFullFormat(data["date"])["datetimeRange"]) \
                 .prefetch_related('storeId', 'daytime_set', 'deals', 'event', 'music_set__musicType',
                                   'barSeatsPlan__barseatsinfo_set').first()
 
@@ -1243,8 +1080,7 @@ class ReservationService:
     def retrieveReservations(token, pageNumber=None, pageSize=None, reservationId=None, cancelled=False):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         if reservationId is None:
@@ -1349,8 +1185,7 @@ class ReservationService:
     def retrieveExistingReview(token, reservationId):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         if reservationId is not None:
@@ -1405,8 +1240,7 @@ class ReservationService:
     def storeUserReview(token, data):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         details = data["detail"]
@@ -1476,8 +1310,7 @@ class ReservationService:
     def reserveTempSeats(data, token):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         if "seats" in data:
@@ -1496,8 +1329,7 @@ class ReservationService:
     def submitReservation(data, token):
         user: models.User = models.User.objects.filter(token=token).first()
         if user is None:
-            raise faults.ServiceFault("Invalid token authentication!",
-                                      error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
+            raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)
         simpleUser = user.simpleuser
 
         reservation = models.Reservation.objects \

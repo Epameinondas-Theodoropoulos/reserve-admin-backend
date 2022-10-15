@@ -1,6 +1,7 @@
 from rest_framework.serializers import ModelSerializer
 from rest_framework import serializers
 from . import models
+from . import utils
 
 
 class ImageSerializer(ModelSerializer):
@@ -124,3 +125,121 @@ class SimpleUserSerializerAuthenticationResponse(ModelSerializer):
     class Meta:
         model = models.SimpleUser
         fields = ['id', 'email', 'points', 'fullName', 'phone', 'image', 'token', 'isFromFacebook', 'isFromGoogle']
+
+
+class ListingStoresSerializerWithDist(ModelSerializer):
+    city = serializers.CharField(source='address.province.name')
+    stars = serializers.DecimalField(source='reviewsDetail.averageStars', max_digits=2, decimal_places=1)
+    starsCount = serializers.IntegerField(source='reviewsDetail.starsCount')
+    hasParties = serializers.SerializerMethodField(method_name="getHasParties")
+    hasDeals = serializers.SerializerMethodField(method_name='getHasDeals')
+    attachmentId = serializers.CharField(source='attachment.objectUrl')
+    minimumReservationPrice = serializers.SerializerMethodField(method_name='getMinimumReservationPrice')
+    minimumReservationPersons = serializers.SerializerMethodField(method_name='getMinimumReservationPersons')
+    isOpen = serializers.CharField(source='storeOpen')
+    createDate = serializers.SerializerMethodField(method_name='getCreateDate')
+    dist = serializers.SerializerMethodField(method_name="getDistance", required=False)
+
+    def getHasParties(self, store: models.Store):
+        daySchedule: models.DaySchedule = store.dayschedule_set.first()
+        return daySchedule.hasEvent
+
+    def getHasDeals(self, store: models.Store):
+        daySchedule: models.DaySchedule = store.dayschedule_set.first()
+        return daySchedule.hasDeals
+
+    def getMinimumReservationPrice(self, store: models.Store):
+        ds: models.DaySchedule = store.dayschedule_set.first()
+        minimumReservationPrice = ds.price
+        if store.floorPlanEnabled:
+            seats = ds.floorPlanId.seat_set.all()
+            minFactor = -1
+            for seat in seats:
+                for detail in seat.seatsinfodetail_set.all():
+                    factor = detail.minPrice / detail.minPeople
+                    if factor < minFactor:
+                        minFactor = factor
+                        minimumReservationPrice = detail.minPrice
+        return minimumReservationPrice
+
+    def getMinimumReservationPersons(self, store: models.Store):
+        ds: models.DaySchedule = store.dayschedule_set.first()
+        minimumReservationPersons = ds.price
+        if store.floorPlanEnabled:
+            seats = ds.floorPlanId.seat_set.all()
+            minFactor = -1
+            for seat in seats:
+                for detail in seat.seatsinfodetail_set.all():
+                    factor = detail.minPrice / detail.minPeople
+                    if factor < minFactor:
+                        minFactor = factor
+                        minimumReservationPersons = detail.minPeople
+        return minimumReservationPersons
+
+    def getCreateDate(self, store: models.Store):
+        return utils.serializeTimezone(store.createDate)
+
+    def getDistance(self, store: models.Store):
+        return getattr(store, 'dist', None)
+
+    class Meta:
+        model = models.Store
+        fields = ['id', 'name', 'city', 'stars', 'starsCount', 'hasParties', 'hasDeals', 'attachmentId',
+                  'minimumReservationPrice', 'minimumReservationPersons', 'storeType', 'isOpen', 'createDate', 'online', 'dist']
+
+
+class ListingStoresSerializer(ModelSerializer):
+    city = serializers.CharField(source='address.province.name')
+    stars = serializers.DecimalField(source='reviewsDetail.averageStars', max_digits=2, decimal_places=1)
+    starsCount = serializers.IntegerField(source='reviewsDetail.starsCount')
+    hasParties = serializers.SerializerMethodField(method_name="getHasParties")
+    hasDeals = serializers.SerializerMethodField(method_name='getHasDeals')
+    attachmentId = serializers.CharField(source='attachment.objectUrl')
+    minimumReservationPrice = serializers.SerializerMethodField(method_name='getMinimumReservationPrice')
+    minimumReservationPersons = serializers.SerializerMethodField(method_name='getMinimumReservationPersons')
+    isOpen = serializers.CharField(source='storeOpen')
+    createDate = serializers.SerializerMethodField(method_name='getCreateDate')
+
+    def getHasParties(self, store: models.Store):
+        daySchedule: models.DaySchedule = store.dayschedule_set.first()
+        return daySchedule.hasEvent
+
+    def getHasDeals(self, store: models.Store):
+        daySchedule: models.DaySchedule = store.dayschedule_set.first()
+        return daySchedule.hasDeals
+
+    def getMinimumReservationPrice(self, store: models.Store):
+        ds: models.DaySchedule = store.dayschedule_set.first()
+        minimumReservationPrice = ds.price
+        if store.floorPlanEnabled:
+            seats = ds.floorPlanId.seat_set.all()
+            minFactor = -1
+            for seat in seats:
+                for detail in seat.seatsinfodetail_set.all():
+                    factor = detail.minPrice / detail.minPeople
+                    if factor < minFactor:
+                        minFactor = factor
+                        minimumReservationPrice = detail.minPrice
+        return minimumReservationPrice
+
+    def getMinimumReservationPersons(self, store: models.Store):
+        ds: models.DaySchedule = store.dayschedule_set.first()
+        minimumReservationPersons = ds.price
+        if store.floorPlanEnabled:
+            seats = ds.floorPlanId.seat_set.all()
+            minFactor = -1
+            for seat in seats:
+                for detail in seat.seatsinfodetail_set.all():
+                    factor = detail.minPrice / detail.minPeople
+                    if factor < minFactor:
+                        minFactor = factor
+                        minimumReservationPersons = detail.minPeople
+        return minimumReservationPersons
+
+    def getCreateDate(self, store: models.Store):
+        return utils.serializeTimezone(store.createDate)
+
+    class Meta:
+        model = models.Store
+        fields = ['id', 'name', 'city', 'stars', 'starsCount', 'hasParties', 'hasDeals', 'attachmentId',
+                  'minimumReservationPrice', 'minimumReservationPersons', 'storeType', 'isOpen', 'createDate', 'online']

@@ -3,6 +3,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from .managers import CustomUserManager
+from geopy.distance import distance
 
 
 class Store(models.Model):
@@ -36,6 +37,9 @@ class Store(models.Model):
 
     def __str__(self):
         return f"{self.name} store ({self.storeType})"
+
+    def calculateDistance(self, lat, long):
+        self.dist = distance((lat, long), (self.address.latitude, self.address.longitude)).km
 
 
 class ReviewsAverage(models.Model):
