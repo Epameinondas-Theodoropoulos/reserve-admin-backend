@@ -156,9 +156,11 @@ class UserService:
         if user is not None:
             # if user.token != data["token"]:
             #     raise faults.ServiceFault("Invalid token authentication!", error_code=error_codes.INVALID_TOKEN_AUTHORIZATION)
-
-            simpleUser = user.simpleuser
-            data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
+            try:
+                simpleUser = user.simpleuser
+                data = serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
+            except Exception as e:
+                raise ServiceFault(error_codes.NULL_SIMPLE_USER)
         else:
             user = models.User.objects.create(email=data["email"], role="SIMPLE_USER", image=data["image"], password='')
             token = utils.generate_jwt_token(user)
