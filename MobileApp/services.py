@@ -199,8 +199,8 @@ class UserService:
         return serializers.SimpleUserSerializerAuthenticationResponse(simpleUser).data
 
     @staticmethod
-    def autoLoginUser(token):
-
+    def autoLoginUser(data):
+        token = data["token"]
         user = models.User.objects.filter(token=token).first()
         if user is None:
             raise ServiceFault(error_codes.INVALID_TOKEN_AUTHORIZATION)

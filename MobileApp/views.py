@@ -53,10 +53,7 @@ def login(request):
 
 @api_view(['POST'])
 def autoLogin(request):
-    if 'Authorization' not in request.headers:
-        return Response({"errorCode": error_codes.INVALID_TOKEN_AUTHORIZATION}, status=status.HTTP_401_UNAUTHORIZED)
-    token = request.headers['Authorization'].split(' ')[1]
-    data = services.UserService.autoLoginUser(token)
+    data = services.UserService.autoLoginUser(request.data)
     return Response(data, status=status.HTTP_200_OK)
 
 
