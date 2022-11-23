@@ -999,47 +999,54 @@ class StoreProfileService:
 
     @staticmethod
     def retrievePeopleAvailability(data):
-        def isAvailableDayTime(schedule: models.DaySchedule, reservations, people):
-            totalPeopleReserved = 0
-            for reservation in reservations:
-                totalPeopleReserved += reservation.people
+        # def isAvailableDayTime(schedule: models.DaySchedule, reservations, people):
+        #     totalPeopleReserved = 0
+        #     for reservation in reservations:
+        #         totalPeopleReserved += reservation.people
+        # 
+        #     return schedule.availableNumberOfPeople - totalPeopleReserved > people
+        # 
+        # def getAvailableDayTimes(schedule: models.DaySchedule or models.SpecialDaySchedule, people, reservations):
+        #     dayTimes = []
+        # 
+        #     for dayTime in schedule.daytime_set.all():
+        #         if not dayTime.enabled:
+        #             continue
+        #         reservations = reservations.filter(wishDate__hour=dayTime.hours,
+        #                                            wishDate__minute=dayTime.minutes).distinct()
+        #         if isAvailableDayTime(schedule, reservations, people):
+        #             dayTimes.append(
+        #                 {"hours": dayTime.hours, "minutes": dayTime.minutes, "discount": dayTime.discount or None})
+        # 
+        #     return dayTimes
+        # 
+        # def scheduleSerializer(schedule: models.DaySchedule, people, reservations):
+        #     dayTimes = getAvailableDayTimes(schedule, people, reservations)
+        #     return {
+        #         "availability": True if len(dayTimes) > 0 else False,
+        #         "date": utils.serializeTimezone(schedule.yearlyDate.date),
+        #         "dayTimes": dayTimes
+        #     }
+        # 
+        # start = utils.deSerializeTimezone(data['dateFrom']).date()
+        # end = utils.deSerializeTimezone(data['dateTo']).date()
+        # daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__range=(start, end), isSpecial=False,
+        #                                                  storeId_id=data["storeId"]).distinct() \
+        #     .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
+        # specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=(start, end),
+        #                                                                storeId_id=data["storeId"]).distinct() \
+        #     .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
+        #
+        # return [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for schedule in
+        #         daySchedules] + [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for
+        #                          schedule in specialDaySchedules]
 
-            return schedule.availableNumberOfPeople - totalPeopleReserved > people
+        datetime_range_data = utils.datetimeRangeFullFormatDateRange(data["dateFrom"], data["dateTo"])
+        store = models.Store.objects.filter(id=data["storeId"]).first()
+        if store.storeType != 2:
+            daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__range=datetime_range_data["datetimeRange"],
+                                                             isSpecial=False, storeId_id=data["storeId"]).distinct().prefetch_related("reservation_set")
 
-        def getAvailableDayTimes(schedule: models.DaySchedule or models.SpecialDaySchedule, people, reservations):
-            dayTimes = []
-
-            for dayTime in schedule.daytime_set.all():
-                if not dayTime.enabled:
-                    continue
-                reservations = reservations.filter(wishDate__hour=dayTime.hours,
-                                                   wishDate__minute=dayTime.minutes).distinct()
-                if isAvailableDayTime(schedule, reservations, people):
-                    dayTimes.append(
-                        {"hours": dayTime.hours, "minutes": dayTime.minutes, "discount": dayTime.discount or None})
-
-            return dayTimes
-
-        def scheduleSerializer(schedule: models.DaySchedule, people, reservations):
-            dayTimes = getAvailableDayTimes(schedule, people, reservations)
-            return {
-                "availability": True if len(dayTimes) > 0 else False,
-                "date": utils.serializeTimezone(schedule.yearlyDate.date),
-                "dayTimes": dayTimes
-            }
-
-        start = utils.deSerializeTimezone(data['dateFrom']).date()
-        end = utils.deSerializeTimezone(data['dateTo']).date()
-        daySchedules = models.DaySchedule.objects.filter(yearlyDate__date__range=(start, end), isSpecial=False,
-                                                         storeId_id=data["storeId"]).distinct() \
-            .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
-        specialDaySchedules = models.SpecialDaySchedule.objects.filter(yearlyDate__date__range=(start, end),
-                                                                       storeId_id=data["storeId"]).distinct() \
-            .prefetch_related('daytime_set', 'reservation_set', 'yearlyDate').all()
-
-        return [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for schedule in
-                daySchedules] + [scheduleSerializer(schedule, data["people"], schedule.reservation_set.all()) for
-                                 schedule in specialDaySchedules]
 
 
 class StoreStepDealsService:

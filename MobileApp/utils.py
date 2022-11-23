@@ -97,6 +97,32 @@ def datetimeRangeFullFormat(date: str):
     }
 
 
+def datetimeRangeFullFormatDateRange(date_start: str, date_end: str):
+    datetimeStartFormat, timezoneStartStr = date_start.split(" GMT", maxsplit=1)
+    datetimeEndFormat, timezoneEndStr = date_end.split(" GMT", maxsplit=1)
+    [timezoneStartNumber, timezoneStartName] = timezoneStartStr.split(" ", maxsplit=1)
+    [timezoneEndNumber, timezoneEndName] = timezoneEndStr.split(" ", maxsplit=1)
+    startHours = int(timezoneStartNumber[0:2])
+    startMinutes = int(timezoneStartNumber[2:4])
+    endHours = int(timezoneEndNumber[0:2])
+    endMinutes = int(timezoneEndNumber[2:4])
+    dt_start = datetime.datetime.strptime(datetimeStartFormat, "%a %b %d %Y %X")
+    dt_start += datetime.timedelta(hours=startHours, minutes=startMinutes)
+    dt_end = datetime.datetime.strptime(datetimeStartFormat, "%a %b %d %Y %X")
+    dt_end += datetime.timedelta(hours=endHours, minutes=endMinutes)
+    datetime_range = (
+        dt_start,
+        dt_end
+    )
+    return {
+        "datetimeRange": datetime_range,
+        "timezoneStartNumber": timezoneStartNumber,
+        "timezoneStartName": timezoneStartName,
+        "timezoneEndNumber": timezoneEndNumber,
+        "timezoneEndName": timezoneEndName
+    }
+
+
 def datetimeStrFullFormat(dt: datetime.datetime, timezoneNumber: str, timezoneName: str):
     hours = int(timezoneNumber[0:2])
     minutes = int(timezoneNumber[2:4])

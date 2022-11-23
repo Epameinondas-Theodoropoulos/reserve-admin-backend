@@ -193,6 +193,10 @@ class ManualReservation(models.Model):
     cancelled = models.BooleanField(default=False, db_column="cancelled")
     people = models.IntegerField(db_column="people", null=True, blank=True)
     storeId = models.ForeignKey(Store, on_delete=models.CASCADE, db_column="storeId", null=True, blank=True)
+    specialDayScheduleId = models.ForeignKey("SpecialDaySchedule", db_column="specialDayScheduleId",
+                                             on_delete=models.SET_NULL, null=True, blank=True)
+    reservationPointsOffer = models.OneToOneField("ReservationPointsOffer", db_column="reservationPointsOffer",
+                                                  null=True, blank=True, on_delete=models.SET_NULL)
 
     class Meta:
         db_table = "ManualReservation"
@@ -382,6 +386,16 @@ class DaySchedule(models.Model):
 
     def __str__(self):
         return f"{str(self.yearlyDate.date)} ({self.storeId.name})"
+
+    @property
+    def availability(self):
+        reservations = self.reservation_set.all()
+        reservedPeople = 0
+        for reservation in reservations:
+            reservedPeople += reservation.people
+
+        # manual_reservations = self
+        return self.storeId.maxPeople > reservedPeople
 
 
 class SpecialDaySchedule(models.Model):

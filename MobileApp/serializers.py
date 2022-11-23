@@ -255,3 +255,11 @@ class FeaturedEventsSerializer(ModelSerializer):
     class Meta:
         model = models.FeaturedEvent
         fields = ['id', 'storeType', 'eventName', 'eventTexts', 'eventImg']
+
+
+class RetrievePeopleAvailabilitySerializerResp(ModelSerializer):
+    # availability = models.
+
+    class Meta:
+        model = models.DaySchedule
+        fields = '__all__'
